@@ -64,6 +64,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Opening the app while it is running shows the panel, otherwise it would look like nothing happened.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showPopover()
+        return false
+    }
+
     @objc func handleClick(_ sender: NSStatusBarButton) {
         guard let event = NSApp.currentEvent else { return }
         if event.type == .rightMouseUp {
@@ -77,18 +83,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(sender)
         } else {
-            let contentView = MenuBarView().environmentObject(displaysViewModel)
-            popover.contentViewController = NSHostingController(rootView: contentView)
-
-            if let button = statusItem.button {
-                popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-                
-                // Ensure the app and popover window become active
-                NSApp.activate(ignoringOtherApps: true)
-                popover.contentViewController?.view.window?.makeKeyAndOrderFront(nil)
-                popover.contentViewController?.view.window?.makeFirstResponder(popover.contentViewController?.view)
-            }
+            showPopover()
         }
+    }
+
+    private func showPopover() {
+        guard !popover.isShown, let button = statusItem.button else { return }
+        
+        let contentView = MenuBarView().environmentObject(displaysViewModel)
+        popover.contentViewController = NSHostingController(rootView: contentView)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        
+        // Ensure the app and popover window become active
+        NSApp.activate(ignoringOtherApps: true)
+        popover.contentViewController?.view.window?.makeKeyAndOrderFront(nil)
+        popover.contentViewController?.view.window?.makeFirstResponder(popover.contentViewController?.view)
     }
 
     deinit {
