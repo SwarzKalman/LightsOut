@@ -26,7 +26,7 @@ This is a modified version of [LightsOut](https://github.com/AlonX2/LightsOut) b
 - **Emergency shortcut:** ⌃⌥⌘L turns on all displays.
 - **Keep one display on:** the last display that is on cannot be turned off. Optional, on by default.
 - **Built-in display comes back:** it turns on by itself when you unplug the last external monitor.
-- **Built-in display on after sleep:** it turns on when the Mac or the screens go to sleep, and stays on until you turn it off. Otherwise an external monitor may stay black after waking up.
+- **Built-in display on after sleep:** a disconnected built-in display turns on when the Mac or the screens wake up, and stays on until you turn it off. Otherwise an external monitor may stay black. A blacked out display stays dark.
 - **Disconnected displays are remembered:** you can turn them back on even after a crash or force quit.
 
 **More convenient**
@@ -39,7 +39,7 @@ This is a modified version of [LightsOut](https://github.com/AlonX2/LightsOut) b
 **Fixes**
 - The update window should no longer open behind other windows, which made the app look frozen.
 - A display stays in the list if turning it on fails.
-- Displays that lose their mirroring source no longer stay black while shown as active.
+- A blacked out display turns on if the display it depends on is unplugged, and it stays dark if macOS resets the colors. The list always shows what is really happening.
 
 ### Credits
 
@@ -54,6 +54,10 @@ Many of these are based on ideas from the community of the original project:
 | Emergency shortcut | [#11](https://github.com/AlonX2/LightsOut/issues/11) |
 | Always black out | [#15](https://github.com/AlonX2/LightsOut/issues/15) |
 | Update window fix | [#9](https://github.com/AlonX2/LightsOut/issues/9) |
+
+## Development
+
+Run the tests with <kbd>⌘U</kbd> in Xcode, or with `xcodebuild test -project LightsOut.xcodeproj -scheme LightsOut -destination 'platform=macOS'`. They use a simulated Mac, so your own displays are not touched.
 
 ## License
 

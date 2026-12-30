@@ -28,7 +28,7 @@
       selectedDebuggerIdentifier = "Xcode.DebuggerFoundation.Debugger.LLDB"
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES"
-      shouldAutocreateTestPlan = "YES">
+      codeCoverageEnabled = "NO">
       <Testables>
          <TestableReference
             skipped = "NO"
@@ -38,17 +38,6 @@
                BlueprintIdentifier = "F9C24CBF2CF67885004094EC"
                BuildableName = "LightsOutTests.xctest"
                BlueprintName = "LightsOutTests"
-               ReferencedContainer = "container:LightsOut.xcodeproj">
-            </BuildableReference>
-         </TestableReference>
-         <TestableReference
-            skipped = "NO"
-            parallelizable = "YES">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "F9C24CC92CF67885004094EC"
-               BuildableName = "LightsOutUITests.xctest"
-               BlueprintName = "LightsOutUITests"
                ReferencedContainer = "container:LightsOut.xcodeproj">
             </BuildableReference>
          </TestableReference>

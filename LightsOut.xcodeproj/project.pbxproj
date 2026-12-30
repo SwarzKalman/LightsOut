@@ -13,6 +13,7 @@
 
 /* Begin PBXFileReference section */
 		F9C24CAF2CF67884004094EC /* LightsOut.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LightsOut.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F9C24CC02CF67885004094EC /* LightsOutTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LightsOutTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -23,6 +24,17 @@
 			);
 			target = F9C24CAE2CF67884004094EC /* LightsOut */;
 		};
+		F9C24CC42CF67885004094EC /* Exceptions for "LightsOut" folder in "LightsOutTests" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				DisplayInfoModel.swift,
+				DisplaysViewModel.swift,
+				Errors/ConfigurationError.swift,
+				Services/DisconnectedDisplaysStore.swift,
+				Services/DisplaySystem.swift,
+			);
+			target = F9C24CBF2CF67885004094EC /* LightsOutTests */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -30,8 +42,14 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				F98E00812CFA276200A25515 /* Exceptions for "LightsOut" folder in "LightsOut" target */,
+				F9C24CC42CF67885004094EC /* Exceptions for "LightsOut" folder in "LightsOutTests" target */,
 			);
 			path = LightsOut;
+			sourceTree = "<group>";
+		};
+		F9C24CC32CF67885004094EC /* LightsOutTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = LightsOutTests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -46,6 +64,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F9C24CBD2CF67885004094EC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -53,6 +78,7 @@
 			isa = PBXGroup;
 			children = (
 				F9C24CB12CF67884004094EC /* LightsOut */,
+				F9C24CC32CF67885004094EC /* LightsOutTests */,
 				F9C24CB02CF67884004094EC /* Products */,
 			);
 			sourceTree = "<group>";
@@ -61,6 +87,7 @@
 			isa = PBXGroup;
 			children = (
 				F9C24CAF2CF67884004094EC /* LightsOut.app */,
+				F9C24CC02CF67885004094EC /* LightsOutTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -92,6 +119,28 @@
 			productReference = F9C24CAF2CF67884004094EC /* LightsOut.app */;
 			productType = "com.apple.product-type.application";
 		};
+		F9C24CBF2CF67885004094EC /* LightsOutTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F9C24CD72CF67885004094EC /* Build configuration list for PBXNativeTarget "LightsOutTests" */;
+			buildPhases = (
+				F9C24CBC2CF67885004094EC /* Sources */,
+				F9C24CBD2CF67885004094EC /* Frameworks */,
+				F9C24CBE2CF67885004094EC /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				F9C24CC32CF67885004094EC /* LightsOutTests */,
+			);
+			name = LightsOutTests;
+			packageProductDependencies = (
+			);
+			productName = LightsOutTests;
+			productReference = F9C24CC02CF67885004094EC /* LightsOutTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -105,6 +154,9 @@
 					F9C24CAE2CF67884004094EC = {
 						CreatedOnToolsVersion = 16.1;
 						LastSwiftMigration = 1610;
+					};
+					F9C24CBF2CF67885004094EC = {
+						CreatedOnToolsVersion = 16.1;
 					};
 				};
 			};
@@ -127,6 +179,7 @@
 			projectRoot = "";
 			targets = (
 				F9C24CAE2CF67884004094EC /* LightsOut */,
+				F9C24CBF2CF67885004094EC /* LightsOutTests */,
 			);
 		};
 /* End PBXProject section */
@@ -139,10 +192,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F9C24CBE2CF67885004094EC /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		F9C24CAB2CF67884004094EC /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F9C24CBC2CF67885004094EC /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -335,6 +402,36 @@
 			};
 			name = Release;
 		};
+		F9C24CD82CF67885004094EC /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J2X3H4YW77;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.swarzkalman.LightsOutTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F9C24CD92CF67885004094EC /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = J2X3H4YW77;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.swarzkalman.LightsOutTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -352,6 +449,15 @@
 			buildConfigurations = (
 				F9C24CD52CF67885004094EC /* Debug */,
 				F9C24CD62CF67885004094EC /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		F9C24CD72CF67885004094EC /* Build configuration list for PBXNativeTarget "LightsOutTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F9C24CD82CF67885004094EC /* Debug */,
+				F9C24CD92CF67885004094EC /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
