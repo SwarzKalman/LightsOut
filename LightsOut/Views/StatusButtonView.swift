@@ -70,44 +70,23 @@ struct StatusButton: View {
 
             // Check if the Shift key is pressed
             let shiftPressed = NSEvent.modifierFlags.contains(.shift)
-
-            if shiftPressed || viewModel.alwaysUseMirroring {
-                handleShiftTap()
-            } else {
-                handleTap()
-            }
+            handleTap(useMirroring: shiftPressed || viewModel.alwaysUseMirroring)
         }
     }
 
-    private func handleTap() {
+    private func handleTap(useMirroring: Bool) {
         do {
             if display.state.isOff() {
                 try viewModel.turnOnDisplay(display: display)
+            } else if useMirroring {
+                try viewModel.disableDisplay(display: display)
             } else {
                 try viewModel.disconnectDisplay(display: display)
             }
         } catch let error {
-            errorHandler.handle(error: error) {
-                viewModel.displays.removeAll { $0 == display }
-                viewModel.resetAllDisplays()
-                viewModel.fetchDisplays()
-            }
-        }
-        
-
-    }
-
-    private func handleShiftTap() {
-        do {
-            if display.state.isOff() {
-                try viewModel.turnOnDisplay(display: display)
-            } else {
-                try viewModel.disableDisplay(display: display)
-            }
-        } catch let error {
-            errorHandler.handle(error: error) {
-                viewModel.displays.removeAll { $0 == display }
-                viewModel.resetAllDisplays()
+            // Only a disconnected display can be gone for good without the system telling us.
+            let forget = display.state == .disconnected ? { viewModel.forgetDisplay(display) } : nil
+            errorHandler.handle(error: error, removeFromList: forget) {
                 viewModel.fetchDisplays()
             }
         }

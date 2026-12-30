@@ -149,17 +149,20 @@ class DisplaysViewModel: ObservableObject {
         let beginStatus = CGBeginDisplayConfiguration(&cid)
         
         guard beginStatus == .success, let config = cid else {
+            display.state = .active
             throw DisplayError(msg: "Failed to begin configuring '\(display.name)'.")
         }
         
         let status = CGSConfigureDisplayEnabled(config, display.id, false)
         guard status == 0 else {
             CGCancelDisplayConfiguration(config)
+            display.state = .active
             throw DisplayError(msg: "Failed to disconnect '\(display.name)'.")
         }
         
         let completeStatus = CGCompleteDisplayConfiguration(config, .forAppOnly)
         guard completeStatus == .success else {
+            display.state = .active
             throw DisplayError(msg: "Failed to finish configuring '\(display.name)'.")
         }
         
@@ -184,9 +187,16 @@ class DisplaysViewModel: ObservableObject {
             try mirrorDisplay(display)
             gammaService.setZeroGamma(for: display)
         } catch {
-            throw DisplayError(msg: "Faild to apply a mirror-based disable to '\(display.name)'.")
+            display.state = .active
+            throw DisplayError(msg: "Failed to apply a mirror-based disable to '\(display.name)'.")
         }
         unRegisterMirrors(display: display)
+    }
+    
+    /// Removes a disconnected display that cannot be turned on anymore, because it was unplugged.
+    func forgetDisplay(_ display: DisplayInfo) {
+        displays.removeAll { $0 == display }
+        fetchDisplays()
     }
     
     func turnOnDisplay(display: DisplayInfo) throws(DisplayError) {
@@ -359,7 +369,6 @@ extension DisplaysViewModel {
         
         do {
             try unmirrorDisplay(display)
-            try arrengementCache.restore()
             print("Unmirrored display \(display.name)!")
         } catch {
             throw DisplayError(
@@ -368,6 +377,13 @@ extension DisplaysViewModel {
         }
         
         display.state = .active
+        
+        // The display is on at this point, even if the others cannot be moved back.
+        do {
+            try arrengementCache.restore()
+        } catch {
+            print("Failed to restore the display arrangement: \(error)")
+        }
     }
 }
 
