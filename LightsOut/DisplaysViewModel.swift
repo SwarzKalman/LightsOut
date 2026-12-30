@@ -53,8 +53,7 @@ class DisplaysViewModel: ObservableObject {
     private var pendingBuiltInTurnOff: DispatchWorkItem?
     /// How the built-in display was off before it was turned on automatically, nil if it was not.
     private var builtInStateBeforeRestore: DisplayState?
-    /// How the built-in display was off before it was turned on for the sleep, nil if it was not.
-    private var builtInStateBeforeSleep: DisplayState?
+    private var lastWake: Date?
     private var sleepObservers: Set<AnyCancellable> = []
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "LightsOut", category: "displays")
     private var disconnectedDisplaysStore = DisconnectedDisplaysStore()
@@ -157,10 +156,7 @@ class DisplaysViewModel: ObservableObject {
         }
         
         try releaseMirroring(of: display)
-        if display.isBuiltIn {
-            builtInStateBeforeRestore = nil
-            builtInStateBeforeSleep = nil
-        }
+        if display.isBuiltIn { builtInStateBeforeRestore = nil }
         display.state = .pending
         var cid: CGDisplayConfigRef?
         let beginStatus = CGBeginDisplayConfiguration(&cid)
@@ -197,10 +193,7 @@ class DisplaysViewModel: ObservableObject {
         }
         
         try releaseMirroring(of: display)
-        if display.isBuiltIn {
-            builtInStateBeforeRestore = nil
-            builtInStateBeforeSleep = nil
-        }
+        if display.isBuiltIn { builtInStateBeforeRestore = nil }
         display.state = .pending
         
         
@@ -239,7 +232,6 @@ class DisplaysViewModel: ObservableObject {
     @discardableResult
     func resetAllDisplays() -> [DisplayInfo] {
         builtInStateBeforeRestore = nil
-        builtInStateBeforeSleep = nil
         var failed: [DisplayInfo] = []
         for display in displays {
             do {
@@ -387,11 +379,7 @@ extension DisplaysViewModel {
     
     /// Turns the built-in display off again if it was only on because the last other display was unplugged.
     fileprivate func displayWasAdded() {
-        scheduleBuiltInTurnOff()
-    }
-    
-    private func scheduleBuiltInTurnOff() {
-        guard builtInStateBeforeRestore != nil || builtInStateBeforeSleep != nil else { return }
+        guard builtInStateBeforeRestore != nil else { return }
         
         // Wait until the new monitor is set up, it must be on before the built-in display goes off.
         pendingBuiltInTurnOff?.cancel()
@@ -401,21 +389,16 @@ extension DisplaysViewModel {
     }
     
     private func turnOffRestoredBuiltInDisplayIfNeeded() {
-        // The lock screen has to stay visible, unlocking schedules this again.
-        guard !isScreenLocked else { return }
-        // Before the sleep the display was off by choice, so that does not depend on the setting.
-        guard let previousState = builtInStateBeforeSleep ?? (turnOffBuiltInOnReconnect ? builtInStateBeforeRestore : nil) else { return }
-        
-        fetchDisplays()
-        guard let builtIn = displays.first(where: { $0.isBuiltIn && $0.state == .active }) else { return }
-        guard isAnyPhysicalDisplayOn(besides: builtIn) else {
-            // The monitor was unplugged during the sleep, from now on this is a normal reconnect.
-            if let state = builtInStateBeforeSleep {
-                builtInStateBeforeRestore = state
-                builtInStateBeforeSleep = nil
-            }
+        guard turnOffBuiltInOnReconnect, let previousState = builtInStateBeforeRestore else { return }
+        // The built-in display may be the only one with a picture in these cases.
+        guard !isScreenLocked, !justWokeUp else {
+            log.notice("Keeping the built-in display on: locked or just woke up")
             return
         }
+        
+        fetchDisplays()
+        guard let builtIn = displays.first(where: { $0.isBuiltIn && $0.state == .active }),
+              isAnyPhysicalDisplayOn(besides: builtIn) else { return }
         log.notice("Turning the built-in display off again")
         
         do {
@@ -450,49 +433,41 @@ extension DisplaysViewModel {
 // MARK: - Sleep
 
 extension DisplaysViewModel {
-    /// External monitors can disappear during sleep. If the built-in display is off at that time, macOS uses
-    /// a placeholder display, and after waking up the monitor may only show the mouse pointer on black.
-    /// So the built-in display is on while sleeping, and goes off again after the screen is unlocked.
+    /// After waking up, an external monitor can stay black while macOS reports it as on. So the built-in
+    /// display is turned on before the sleep, and is not turned off automatically right after waking up.
     private func observeSleep() {
         let workspace = NSWorkspace.shared.notificationCenter
         // Must run before the notification returns, because the system goes to sleep after that.
         workspace.publisher(for: NSWorkspace.willSleepNotification)
-            .sink { [weak self] _ in self?.turnOnBuiltInDisplayForSleep(reason: "going to sleep") }
+            .sink { [weak self] _ in self?.turnOnBuiltInDisplay(reason: "going to sleep") }
             .store(in: &sleepObservers)
         workspace.publisher(for: NSWorkspace.didWakeNotification)
             .sink { [weak self] _ in
+                self?.lastWake = Date()
                 // In case it was not possible before the sleep.
-                self?.turnOnBuiltInDisplayForSleep(reason: "woke up")
-                self?.scheduleBuiltInTurnOff()
+                self?.turnOnBuiltInDisplay(reason: "woke up")
             }
             .store(in: &sleepObservers)
         workspace.publisher(for: NSWorkspace.screensDidWakeNotification)
-            .sink { [weak self] _ in self?.scheduleBuiltInTurnOff() }
-            .store(in: &sleepObservers)
-        DistributedNotificationCenter.default().publisher(for: Notification.Name("com.apple.screenIsUnlocked"))
-            .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.scheduleBuiltInTurnOff() }
+            .sink { [weak self] _ in self?.lastWake = Date() }
             .store(in: &sleepObservers)
     }
     
-    private func turnOnBuiltInDisplayForSleep(reason: String) {
+    private func turnOnBuiltInDisplay(reason: String) {
         pendingBuiltInTurnOff?.cancel()
-        guard let builtIn = displays.first(where: \.isBuiltIn) else { return }
+        guard let builtIn = displays.first(where: { $0.isBuiltIn && $0.state.isOff() }) else { return }
         
         do {
-            if builtIn.state.isOff() {
-                let previousState = builtIn.state
-                try turnOnDisplay(display: builtIn)
-                builtInStateBeforeSleep = previousState
-            } else if builtInStateBeforeSleep != nil && CGDisplayIsActive(builtIn.id) != 1 {
-                try reconnectDisplay(display: builtIn)
-            } else {
-                return
-            }
+            try turnOnDisplay(display: builtIn)
             log.notice("Turned on the built-in display: \(reason, privacy: .public)")
         } catch {
             log.error("Failed to turn on the built-in display (\(reason, privacy: .public)): \(error.msg, privacy: .public)")
         }
+    }
+    
+    private var justWokeUp: Bool {
+        guard let lastWake else { return false }
+        return Date().timeIntervalSince(lastWake) < 30
     }
     
     private var isScreenLocked: Bool {
