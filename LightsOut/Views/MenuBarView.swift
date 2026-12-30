@@ -67,8 +67,21 @@ struct ContentView: View {
             DisplayListView()
                 .frame(maxWidth: .infinity) // Make sure it fills the available space
 
-            // Protection Section
-            KeepOneDisplayOnToggle(isOn: $viewModel.keepOneDisplayOn)
+            // Settings Section
+            SettingToggle(
+                title: "Keep one display on",
+                subtitle: "Prevents turning off all displays",
+                icon: "lock.shield",
+                iconWhenOn: "lock.shield.fill",
+                isOn: $viewModel.keepOneDisplayOn
+            )
+            SettingToggle(
+                title: "Built-in off on reconnect",
+                subtitle: "If it was only turned on by unplugging",
+                icon: "laptopcomputer",
+                iconWhenOn: "laptopcomputer.slash",
+                isOn: $viewModel.turnOffBuiltInOnReconnect
+            )
 
             // Footer Section
             FooterText(isShiftPressed: $isShiftPressed)

@@ -22,6 +22,7 @@ This is a modified version of [LightsOut](https://github.com/AlonX2/LightsOut) b
 |---|---|
 | "Keep one display on" protection | [#16](https://github.com/AlonX2/LightsOut/pull/16) by [@PellegrinoPiccolo](https://github.com/PellegrinoPiccolo) |
 | The built-in display turns back on when the last external monitor is unplugged | [#18](https://github.com/AlonX2/LightsOut/pull/18) by [@Drall15](https://github.com/Drall15) |
+| The built-in display turns off again when an external monitor is reconnected (optional) | [#18](https://github.com/AlonX2/LightsOut/pull/18) by [@Drall15](https://github.com/Drall15) |
 | Automatic refresh of the display list | [#19](https://github.com/AlonX2/LightsOut/pull/19) by [@seapancakes1](https://github.com/seapancakes1) |
 | Disconnected displays are remembered after a force quit | [#20](https://github.com/AlonX2/LightsOut/pull/20) by [@de4me](https://github.com/de4me) |
 
