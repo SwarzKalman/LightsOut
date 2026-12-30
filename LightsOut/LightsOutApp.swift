@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import Carbon.HIToolbox
 import Sparkle
 
 @main
@@ -20,6 +21,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     let displaysViewModel = DisplaysViewModel()
     var updateController: SPUStandardUpdaterController!
     var contextMenuManager: ContextMenuManager!
+    var turnOnAllHotKey: GlobalHotKey?
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         popover = NSPopover()
@@ -47,7 +49,19 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
 //        #endif
         
-        contextMenuManager = ContextMenuManager(updateController: updateController.updater, statusItem: statusItem)
+        contextMenuManager = ContextMenuManager(
+            updateController: updateController.updater,
+            statusItem: statusItem,
+            turnOnAllDisplays: { [weak self] in self?.displaysViewModel.resetAllDisplays() }
+        )
+        
+        // Works even if no display is on. The context menu shows the same shortcut.
+        turnOnAllHotKey = GlobalHotKey(keyCode: kVK_ANSI_L, modifiers: controlKey | optionKey | cmdKey) { [weak self] in
+            self?.displaysViewModel.resetAllDisplays()
+        }
+        if turnOnAllHotKey == nil {
+            print("Failed to register the shortcut for turning on all displays.")
+        }
     }
 
     @objc func handleClick(_ sender: NSStatusBarButton) {
