@@ -60,14 +60,14 @@ class DisplayTestCase: XCTestCase {
     func display(_ id: CGDirectDisplayID) -> DisplayInfo? { app.displays.first { $0.id == id } }
     
     func blackOut(_ display: DisplayInfo, file: StaticString = #filePath, line: UInt = #line) throws {
-        try app.disableDisplay(display: display)
+        try app.turnOff(display, .blackOut)
         time.pass(10)
         XCTAssertEqual(display.state, .blackedOut, file: file, line: line)
         assertHonest(file: file, line: line)
     }
     
     func disconnect(_ display: DisplayInfo, file: StaticString = #filePath, line: UInt = #line) throws {
-        try app.disconnectDisplay(display: display)
+        try app.turnOff(display, .disconnect)
         time.pass(10)
         XCTAssertEqual(display.state, .disconnected, file: file, line: line)
         assertHonest(file: file, line: line)
@@ -77,6 +77,12 @@ class DisplayTestCase: XCTestCase {
         mac.sleepScreens()
         time.pass(seconds)
         mac.wakeScreens()
+    }
+    
+    func sleepMac(for seconds: TimeInterval, isTooFast: Bool = false) {
+        mac.sleepMac(isTooFast: isTooFast)
+        time.pass(seconds)
+        mac.wakeMac()
     }
     
     /// The most important rule: the app shows what the user sees.

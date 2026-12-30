@@ -16,23 +16,24 @@ LightsOut lives in the menu bar: click its icon there, or open the app again to 
 <hr>
 
 > [!TIP]
-> **All screens black?** Press <kbd>⌃ Control</kbd> + <kbd>⌥ Option</kbd> + <kbd>⌘ Command</kbd> + <kbd>L</kbd> to turn every display back on. It works even if you cannot see anything, as long as LightsOut is running.
+> **All screens black?** Press <kbd>⌃ Control</kbd> + <kbd>⌥ Option</kbd> + <kbd>⌘ Command</kbd> + <kbd>L</kbd> to turn every display back on. If they are still black after a few seconds, press it again: this restarts the external monitors. It works even if you cannot see anything, as long as LightsOut is running.
 
 ## What's new in this version
 
 This is a modified version of [LightsOut](https://github.com/AlonX2/LightsOut) by [AlonX2](https://github.com/AlonX2), who no longer maintains the original and encouraged forks. These were added to the original 1.1.0:
 
 **Never get stuck with a black screen**
-- **Emergency shortcut:** ⌃⌥⌘L turns on all displays.
+- **Emergency shortcut:** ⌃⌥⌘L turns on all displays. If they are on already, it restarts the external monitors to get back a lost signal.
 - **Keep one display on:** the last display that is on cannot be turned off. Optional, on by default.
 - **Built-in display comes back:** it turns on by itself when you unplug the last external monitor.
-- **Built-in display on after sleep:** a disconnected built-in display turns on when the Mac or the screens wake up, and stays on until you turn it off. Otherwise an external monitor may stay black. A blacked out display stays dark.
+- **Safe sleep:** clicking the built-in display blacks it out instead of disconnecting it, because a disconnected one may leave every screen black after sleep. Hold Shift to disconnect it anyway, then it turns on after sleep and stays on. If a dock connects its monitor again after sleep, the built-in display is on for about half a minute before it goes dark again.
+- **No changes right after waking up:** displays are only turned off about 15 seconds later, until then they are shown as pending. Changing them earlier can take the signal of a monitor behind a dock.
 - **Disconnected displays are remembered:** you can turn them back on even after a crash or force quit.
 
 **More convenient**
 - **Built-in off on reconnect:** if unplugging turned the built-in display on, it goes off again when a monitor is connected. Optional, on by default.
 - **Mirror to a display:** the icon next to an external display shows the picture of the built-in display on it. It ends when you quit the app.
-- **Always black out:** darken displays instead of disconnecting them, without holding Shift. Optional, off by default. (Blacking out was called mirror-based disable in the original.)
+- **Always black out:** darken external displays too instead of disconnecting them. Optional, off by default. (Blacking out was called mirror-based disable in the original.)
 - **Automatic refresh:** the list follows when you plug or unplug a monitor.
 - **Launch at Login** can be changed any time in the right-click menu.
 

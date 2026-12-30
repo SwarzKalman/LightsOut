@@ -16,8 +16,8 @@ final class DisconnectTests: DisplayTestCase {
     func testLastDisplayCannotBeTurnedOff() throws {
         try disconnect(builtIn)
         XCTAssertFalse(app.canTurnOff(external))
-        try app.disconnectDisplay(display: external)
-        try app.disableDisplay(display: external)
+        try app.turnOff(external, .disconnect)
+        try app.turnOff(external, .blackOut)
         time.pass(5)
         assertPictureOnly(on: externalID)
     }
@@ -25,7 +25,7 @@ final class DisconnectTests: DisplayTestCase {
     func testBlackedOutDisplayDoesNotCountAsOn() throws {
         try blackOut(builtIn)
         XCTAssertFalse(app.canTurnOff(external))
-        try app.disconnectDisplay(display: external)
+        try app.turnOff(external, .disconnect)
         time.pass(5)
         assertPictureOnly(on: externalID)
     }
@@ -59,6 +59,36 @@ final class DisconnectTests: DisplayTestCase {
         XCTAssertEqual(builtIn.state, .disconnected)
     }
     
+    /// macOS reported both displays as on, so there was nothing to turn on, but no screen had a picture.
+    func testEmergencyShortcutBringsBackLostSignals() {
+        mac.loseSignals(includingBuiltIn: true)
+        assertPictureOnly()
+        app.resetAllDisplays()
+        time.pass(5)
+        assertPictureOnly(on: builtInID, externalID)
+    }
+    
+    func testEmergencyShortcutRightAfterWaking() throws {
+        sleepMac(for: 40)
+        time.pass(2)
+        mac.loseSignals(includingBuiltIn: true)
+        app.resetAllDisplays()
+        time.pass(60)
+        assertPictureOnly(on: builtInID, externalID)
+    }
+    
+    func testBuiltInIsBlackedOutByDefault() {
+        XCTAssertEqual(app.turnOffMethod(for: builtIn), .blackOut)
+        XCTAssertEqual(app.turnOffMethod(for: builtIn, isShiftPressed: true), .disconnect)
+        XCTAssertEqual(app.turnOffMethod(for: external), .disconnect)
+        XCTAssertEqual(app.turnOffMethod(for: external, isShiftPressed: true), .blackOut)
+        app.alwaysBlackOut = true
+        for display in app.displays {
+            XCTAssertEqual(app.turnOffMethod(for: display), .blackOut)
+            XCTAssertEqual(app.turnOffMethod(for: display, isShiftPressed: true), .blackOut)
+        }
+    }
+    
     func testBuiltInComesBackWhenTheLastMonitorIsUnplugged() throws {
         try disconnect(builtIn)
         mac.unplug(externalID)
@@ -82,8 +112,11 @@ final class DisconnectTests: DisplayTestCase {
         time.pass(10)
         mac.isScreenLocked = true
         mac.plug(externalID)
-        time.pass(5)
+        time.pass(60)
         assertPictureOnly(on: builtInID, externalID)
+        mac.isScreenLocked = false
+        time.pass(6)
+        assertPictureOnly(on: externalID)
     }
     
     func testBuiltInStaysOffWhileAnotherMonitorIsConnected() throws {

@@ -15,6 +15,8 @@ class SimulatedMac: DisplaySystem {
         var isPlugged = true
         var isEnabled = true
         var isDark = false
+        /// macOS does not tell when it is lost.
+        var hasSignal = true
         var mirrorSource: CGDirectDisplayID?
         var origin: CGPoint
         
@@ -32,6 +34,10 @@ class SimulatedMac: DisplaySystem {
     private(set) var monitors: [CGDirectDisplayID: Monitor] = [:]
     private(set) var isAsleep = false
     private var savedOrigins: [CGDirectDisplayID: CGPoint] = [:]
+    /// The screens are about to fall asleep, but this was not reported yet.
+    private var isFallingAsleep = false
+    private var lastWake: Date?
+    private var hasMacSlept = false
     
     /// A display that refuses to be turned on or mirrored.
     var brokenDisplay: CGDirectDisplayID?
@@ -71,7 +77,20 @@ class SimulatedMac: DisplaySystem {
     private func displayIsAdded(_ id: CGDirectDisplayID) {
         for (id, origin) in savedOrigins { monitors[id]?.origin = origin }
         moveMainDisplayToZero()
+        monitors[id]?.hasSignal = true
         report(.changed, .added(id))
+    }
+    
+    /// Changing the displays right after waking up takes the signal of the monitors behind a dock.
+    /// After the whole Mac was asleep the built-in display gets black too.
+    private func loseSignalsAfterWake() {
+        guard let lastWake, let scheduler, scheduler.now.timeIntervalSince(lastWake) < 10,
+              monitors.values.contains(where: { !$0.isBuiltIn && $0.isPlugged }) else { return }
+        loseSignals(includingBuiltIn: hasMacSlept)
+    }
+    
+    func loseSignals(includingBuiltIn: Bool) {
+        for monitor in monitors.values where !monitor.isBuiltIn || includingBuiltIn { monitors[monitor.id]?.hasSignal = false }
     }
     
     private var mainID: CGDirectDisplayID? {
@@ -81,6 +100,11 @@ class SimulatedMac: DisplaySystem {
     
     func onlineDisplays() -> [SystemDisplay] {
         let mainID = mainID
+        guard mainID != nil else {
+            // macOS needs at least one display.
+            return [SystemDisplay(id: 14, name: nil, isBuiltIn: false, isPhysical: false, isActive: !isAsleep,
+                                  isAsleep: isAsleep, isPrimary: true, mirrorSource: nil, origin: .zero)]
+        }
         return monitors.values.filter(\.isOnline).sorted { $0.id < $1.id }.map {
             SystemDisplay(
                 id: $0.id,
@@ -111,6 +135,7 @@ class SimulatedMac: DisplaySystem {
         } else {
             displayIsGone(id)
         }
+        loseSignalsAfterWake()
     }
     
     func setMirrorSource(_ source: CGDirectDisplayID?, for id: CGDirectDisplayID) throws {
@@ -126,6 +151,7 @@ class SimulatedMac: DisplaySystem {
         monitors[id]?.isDark = false
         moveMainDisplayToZero()
         report(.changed)
+        loseSignalsAfterWake()
     }
     
     func move(_ origins: [CGDirectDisplayID: CGPoint], permanently: Bool) throws {
@@ -133,6 +159,7 @@ class SimulatedMac: DisplaySystem {
         if permanently && monitors.values.contains(where: { $0.mirrorSource != nil }) { permanentMovesWhileMirrored += 1 }
         for (id, origin) in origins { monitors[id]?.origin = origin }
         report(.changed)
+        loseSignalsAfterWake()
     }
     
     func isDark(_ id: CGDirectDisplayID) -> Bool { monitors[id]?.isDark ?? false }
@@ -146,6 +173,8 @@ class SimulatedMac: DisplaySystem {
             changesWhileAsleep += 1
             throw Failure()
         }
+        // Cannot be avoided, the app does not know about it yet.
+        if isFallingAsleep { throw Failure() }
     }
     
     // MARK: Changes from outside
@@ -185,11 +214,38 @@ class SimulatedMac: DisplaySystem {
     func wakeScreens() {
         guard isAsleep else { return }
         isAsleep = false
+        lastWake = scheduler?.now
+        hasMacSlept = false
+        // Waking up connects to every screen again.
+        for id in monitors.keys { monitors[id]?.hasSignal = true }
         report(.changed, .screensWokeUp)
+    }
+    
+    /// The whole Mac goes to sleep, not just its screens.
+    /// - Parameter isTooFast: the screens fall asleep before the app could do anything.
+    func sleepMac(isTooFast: Bool = false) {
+        isFallingAsleep = isTooFast
+        report(.systemWillSleep)
+        scheduler?.pass(0)
+        isFallingAsleep = false
+        sleepScreens()
+    }
+    
+    /// A dock connects its monitors again when the Mac wakes up.
+    func wakeMac() {
+        guard isAsleep else { return }
+        let docked = monitors.values.filter { !$0.isBuiltIn && $0.isPlugged }.map(\.id)
+        docked.forEach(unplug)
+        wakeScreens()
+        hasMacSlept = true
+        report(.systemWokeUp)
+        scheduler?.enqueue(after: 0.3) { [weak self] in docked.forEach { self?.plug($0) } }
     }
     
     private func displayIsGone(_ id: CGDirectDisplayID) {
         for mirror in monitors.values where mirror.mirrorSource == id { monitors[mirror.id]?.mirrorSource = nil }
+        // Losing a monitor sets up the built-in display again.
+        for monitor in monitors.values where monitor.isBuiltIn { monitors[monitor.id]?.hasSignal = true }
         monitors[id]?.mirrorSource = nil
         moveMainDisplayToZero()
         report(.changed, .removed(id))
@@ -208,7 +264,7 @@ class SimulatedMac: DisplaySystem {
     
     func showsPicture(_ id: CGDirectDisplayID) -> Bool {
         guard let monitor = monitors[id] else { return false }
-        return monitor.isOnline && !monitor.isDark
+        return monitor.isOnline && !monitor.isDark && monitor.hasSignal
     }
 }
 
@@ -229,7 +285,7 @@ class SimulatedTime: ActionScheduler {
         return AnyCancellable { [weak self] in self?.entries[order] = nil }
     }
     
-    func enqueue(_ action: @escaping () -> Void) { _ = add(0, action) }
+    func enqueue(after delay: TimeInterval = 0, _ action: @escaping () -> Void) { _ = add(delay, action) }
     
     private func add(_ delay: TimeInterval, _ action: @escaping () -> Void) -> Int {
         nextOrder += 1
