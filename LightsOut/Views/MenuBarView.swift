@@ -84,7 +84,7 @@ struct ContentView: View {
             )
             SettingToggle(
                 title: "Always black out",
-                subtitle: "External displays too, not just built-in",
+                subtitle: "Darken instead of disconnecting",
                 icon: "moon",
                 iconWhenOn: "moon.fill",
                 isOn: $viewModel.alwaysBlackOut
@@ -128,7 +128,7 @@ struct FooterText: View {
                     )
             }
 
-            Text(viewModel.alwaysBlackOut ? "Displays are blacked out, not disconnected " : "to turn off the other way ")
+            Text(viewModel.alwaysBlackOut ? "Displays are blacked out, not disconnected " : "to black out instead ")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(Color.gray)
 

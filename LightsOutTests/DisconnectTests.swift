@@ -77,16 +77,12 @@ final class DisconnectTests: DisplayTestCase {
         assertPictureOnly(on: builtInID, externalID)
     }
     
-    func testBuiltInIsBlackedOutByDefault() {
-        XCTAssertEqual(app.turnOffMethod(for: builtIn), .blackOut)
-        XCTAssertEqual(app.turnOffMethod(for: builtIn, isShiftPressed: true), .disconnect)
-        XCTAssertEqual(app.turnOffMethod(for: external), .disconnect)
-        XCTAssertEqual(app.turnOffMethod(for: external, isShiftPressed: true), .blackOut)
+    func testClickDisconnectsAndShiftClickBlacksOut() {
+        XCTAssertEqual(app.turnOffMethod(isShiftPressed: false), .disconnect)
+        XCTAssertEqual(app.turnOffMethod(isShiftPressed: true), .blackOut)
         app.alwaysBlackOut = true
-        for display in app.displays {
-            XCTAssertEqual(app.turnOffMethod(for: display), .blackOut)
-            XCTAssertEqual(app.turnOffMethod(for: display, isShiftPressed: true), .blackOut)
-        }
+        XCTAssertEqual(app.turnOffMethod(isShiftPressed: false), .blackOut)
+        XCTAssertEqual(app.turnOffMethod(isShiftPressed: true), .blackOut)
     }
     
     func testBuiltInComesBackWhenTheLastMonitorIsUnplugged() throws {

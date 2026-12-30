@@ -24,8 +24,8 @@ import SwiftUI
 /// Sleep: the displays are never changed while the screens are asleep, because that blocks the app until they
 /// wake up. Changing them right after waking up is even worse: a dock connects its monitors again at that time,
 /// and then all screens may stay black although macOS reports them as on. So the app waits until the displays
-/// have settled (`isSettling`). This is why the built-in display is blacked out by default: that needs no change
-/// after waking up. A disconnected one has to be turned on, otherwise an external monitor may stay black.
+/// have settled (`isSettling`). A blacked out built-in display needs no change after waking up. A disconnected
+/// one has to be turned on, otherwise an external monitor may stay black.
 class DisplaysViewModel: ObservableObject {
     enum TurnOffMethod {
         case blackOut
@@ -51,7 +51,7 @@ class DisplaysViewModel: ObservableObject {
     @Published var turnOffBuiltInOnReconnect: Bool {
         didSet { defaults.set(turnOffBuiltInOnReconnect, forKey: Self.turnOffBuiltInOnReconnectKey) }
     }
-    /// When enabled, external displays are blacked out too instead of being disconnected.
+    /// When enabled, displays are blacked out instead of disconnected, even without holding Shift.
     @Published var alwaysBlackOut: Bool {
         didSet { defaults.set(alwaysBlackOut, forKey: Self.alwaysBlackOutKey) }
     }
@@ -242,11 +242,9 @@ extension DisplaysViewModel {
 // MARK: - Turning displays off and on
 
 extension DisplaysViewModel {
-    /// How clicking a display turns it off. Holding Shift chooses the other method.
-    func turnOffMethod(for display: DisplayInfo, isShiftPressed: Bool = false) -> TurnOffMethod {
-        if alwaysBlackOut { return .blackOut }
-        // Unlike disconnecting, blacking out the built-in display is safe when the Mac goes to sleep.
-        return display.isBuiltIn != isShiftPressed ? .blackOut : .disconnect
+    /// How clicking a display turns it off.
+    func turnOffMethod(isShiftPressed: Bool) -> TurnOffMethod {
+        return isShiftPressed || alwaysBlackOut ? .blackOut : .disconnect
     }
     
     func turnOff(_ display: DisplayInfo, _ method: TurnOffMethod) throws(DisplayError) {
