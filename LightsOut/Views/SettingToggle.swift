@@ -16,6 +16,7 @@ struct SettingToggle: View {
             Image(systemName: isOn ? iconWhenOn : icon)
                 .font(.system(size: 18, weight: .medium))
                 .foregroundColor(isOn ? Color("AppGreen") : .gray)
+                .frame(width: 26)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -25,12 +26,14 @@ struct SettingToggle: View {
                     .font(.system(size: 11, weight: .medium, design: .rounded))
                     .foregroundColor(.gray)
             }
-
-            Spacer()
+            // Wrap instead of cutting the text off.
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
+                .fixedSize()
                 .tint(Color("AppGreen"))
         }
         .padding(12)

@@ -100,7 +100,7 @@ struct ContentView: View {
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 6)
-
+        .frame(width: 380)
     }
 }
 
@@ -119,7 +119,7 @@ struct FooterText: View {
 
                 Text("Shift")
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(.primary)
+                    .foregroundColor(.white)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
                     .background(
@@ -139,6 +139,7 @@ struct FooterText: View {
             }) {
                 Image(systemName: "questionmark.circle")
                     .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.gray)
             }
             .buttonStyle(PlainButtonStyle())
         }
