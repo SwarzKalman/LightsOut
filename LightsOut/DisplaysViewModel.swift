@@ -35,8 +35,11 @@ class DisplaysViewModel: ObservableObject {
     private var arrengementCache = DisplayArrangementCacheService()
     private var pendingRefresh: DispatchWorkItem?
     private var pendingBuiltInRestore: DispatchWorkItem?
+    private var disconnectedDisplaysStore = DisconnectedDisplaysStore()
     
     init() {
+        // Displays that are on again are replaced by their active counterpart while fetching.
+        displays = disconnectedDisplaysStore.load()
         fetchDisplays()
         CGDisplayRegisterReconfigurationCallback(displayReconfigurationCallback, Unmanaged.passUnretained(self).toOpaque())
     }
@@ -113,6 +116,7 @@ class DisplaysViewModel: ObservableObject {
         if !arrengementCache.hasArrangement || displays.allSatisfy({ $0.state == .active }) {
             try! arrengementCache.cache()
         }
+        disconnectedDisplaysStore.save(displays)
     }
     
     func disconnectDisplay(display: DisplayInfo) throws(DisplayError) {
@@ -143,6 +147,7 @@ class DisplaysViewModel: ObservableObject {
         
         display.state = .disconnected
         unRegisterMirrors(display: display)
+        disconnectedDisplaysStore.save(displays)
     }
 
     
@@ -293,6 +298,7 @@ extension DisplaysViewModel {
         }
         
         display.state = .active
+        disconnectedDisplaysStore.save(displays)
     }
     
     fileprivate func enableDisplay(display: DisplayInfo) throws(DisplayError) {
