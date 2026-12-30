@@ -17,11 +17,15 @@ private let displayReconfigurationCallback: CGDisplayReconfigurationCallBack = {
         if flags.contains(.removeFlag) {
             viewModel?.displayWasRemoved(displayID)
         }
+        if flags.contains(.addFlag) {
+            viewModel?.displayWasAdded()
+        }
     }
 }
 
 class DisplaysViewModel: ObservableObject {
     private static let keepOneDisplayOnKey = "KeepOneDisplayOn"
+    private static let turnOffBuiltInOnReconnectKey = "TurnOffBuiltInOnReconnect"
 
     @Published var displays: [DisplayInfo] = [] {
         didSet { observeDisplayStates() }
@@ -30,11 +34,19 @@ class DisplaysViewModel: ObservableObject {
     @Published var keepOneDisplayOn: Bool = UserDefaults.standard.object(forKey: keepOneDisplayOnKey) as? Bool ?? true {
         didSet { UserDefaults.standard.set(keepOneDisplayOn, forKey: Self.keepOneDisplayOnKey) }
     }
+    /// When enabled, a built-in display that was turned on automatically is turned off again
+    /// once an external monitor is back.
+    @Published var turnOffBuiltInOnReconnect: Bool = UserDefaults.standard.object(forKey: turnOffBuiltInOnReconnectKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(turnOffBuiltInOnReconnect, forKey: Self.turnOffBuiltInOnReconnectKey) }
+    }
     private var displayStatesObserver: AnyCancellable?
     private var gammaService = GammaUpdateService()
     private var arrengementCache = DisplayArrangementCacheService()
     private var pendingRefresh: DispatchWorkItem?
     private var pendingBuiltInRestore: DispatchWorkItem?
+    private var pendingBuiltInTurnOff: DispatchWorkItem?
+    /// How the built-in display was off before it was turned on automatically, nil if it was not.
+    private var builtInStateBeforeRestore: DisplayState?
     private var disconnectedDisplaysStore = DisconnectedDisplaysStore()
     
     init() {
@@ -126,6 +138,7 @@ class DisplaysViewModel: ObservableObject {
             return
         }
         
+        if display.isBuiltIn { builtInStateBeforeRestore = nil }
         display.state = .pending
         var cid: CGDisplayConfigRef?
         let beginStatus = CGBeginDisplayConfiguration(&cid)
@@ -158,6 +171,7 @@ class DisplaysViewModel: ObservableObject {
             return
         }
         
+        if display.isBuiltIn { builtInStateBeforeRestore = nil }
         display.state = .pending
         
         
@@ -182,6 +196,7 @@ class DisplaysViewModel: ObservableObject {
     }
     
     func resetAllDisplays() {
+        builtInStateBeforeRestore = nil
         for display in displays {
             try? turnOnDisplay(display: display)
         }
@@ -248,14 +263,47 @@ extension DisplaysViewModel {
         guard let builtIn = displays.first(where: { $0.isBuiltIn && $0.state.isOff() }),
               !isAnyPhysicalDisplayOn() else { return }
         
+        let previousState = builtIn.state
         do {
             try turnOnDisplay(display: builtIn)
+            builtInStateBeforeRestore = previousState
         } catch {
             print("Failed to restore the built-in display: \(error.msg)")
         }
     }
     
-    private func isAnyPhysicalDisplayOn() -> Bool {
+    /// Turns the built-in display off again if it was only on because the last other display was unplugged.
+    fileprivate func displayWasAdded() {
+        guard builtInStateBeforeRestore != nil else { return }
+        
+        // Wait until the new monitor is set up, it must be on before the built-in display goes off.
+        pendingBuiltInTurnOff?.cancel()
+        let turnOff = DispatchWorkItem { [weak self] in self?.turnOffRestoredBuiltInDisplayIfNeeded() }
+        pendingBuiltInTurnOff = turnOff
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: turnOff)
+    }
+    
+    private func turnOffRestoredBuiltInDisplayIfNeeded() {
+        guard turnOffBuiltInOnReconnect, let previousState = builtInStateBeforeRestore else { return }
+        
+        fetchDisplays()
+        guard let builtIn = displays.first(where: { $0.isBuiltIn && $0.state == .active }),
+              isAnyPhysicalDisplayOn(besides: builtIn) else { return }
+        
+        do {
+            if previousState == .mirrored {
+                try disableDisplay(display: builtIn)
+            } else {
+                try disconnectDisplay(display: builtIn)
+            }
+        } catch {
+            print("Failed to turn the built-in display off again: \(error.msg)")
+            builtIn.state = .active
+            fetchDisplays()
+        }
+    }
+    
+    private func isAnyPhysicalDisplayOn(besides display: DisplayInfo? = nil) -> Bool {
         var displayCount: UInt32 = 0
         CGGetActiveDisplayList(0, nil, &displayCount)
         var activeDisplays = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
@@ -266,7 +314,7 @@ extension DisplaysViewModel {
         let unknownVendors: Set<UInt32> = [0, UInt32(kDisplayVendorIDUnknown), .max]
         
         return activeDisplays.prefix(Int(displayCount)).contains {
-            !off.contains($0) && !unknownVendors.contains(CGDisplayVendorNumber($0))
+            $0 != display?.id && !off.contains($0) && !unknownVendors.contains(CGDisplayVendorNumber($0))
         }
     }
 }
