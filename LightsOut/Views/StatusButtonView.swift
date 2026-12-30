@@ -19,7 +19,13 @@ struct StatusButton: View {
         }
     }
     
+    /// The last display that is on cannot be turned off while the protection is enabled.
+    private var isLocked: Bool {
+        display.state == .active && !viewModel.canTurnOff(display)
+    }
+    
     private var statusColor: Color {
+        if isLocked { return .gray }
         switch display.state {
         case .mirrored:
             return Color("AppRed-Bright")
@@ -48,11 +54,17 @@ struct StatusButton: View {
                         }
                     }
             } else {
-                Text(statusText)
+                HStack(spacing: 4) {
+                    if isLocked {
+                        Image(systemName: "lock.fill")
+                    }
+                    Text(statusText)
+                }
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .foregroundColor(.white)
             }
         }
+        .help(isLocked ? "This is the last display that is on. Turn off \"Keep one display on\" to disable it." : "")
         .onTapGesture {
             if display.state == .pending { return }
 

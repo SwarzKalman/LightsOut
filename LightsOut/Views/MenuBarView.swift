@@ -67,6 +67,9 @@ struct ContentView: View {
             DisplayListView()
                 .frame(maxWidth: .infinity) // Make sure it fills the available space
 
+            // Protection Section
+            KeepOneDisplayOnToggle(isOn: $viewModel.keepOneDisplayOn)
+
             // Footer Section
             FooterText(isShiftPressed: $isShiftPressed)
         }

@@ -34,7 +34,7 @@ class DisplayInfo: ObservableObject, Identifiable, Hashable {
         }
     }
     var mirroredTo: [DisplayInfo] = []
-    var mirrorSource: DisplayInfo?
+    weak var mirrorSource: DisplayInfo?
 
     init(id: CGDirectDisplayID, name: String, state: DisplayState, isPrimary: Bool) {
         self.id = id
