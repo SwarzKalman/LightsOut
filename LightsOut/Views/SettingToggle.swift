@@ -32,9 +32,7 @@ struct SettingToggle: View {
 
             Toggle(title, isOn: $isOn)
                 .labelsHidden()
-                .toggleStyle(.switch)
-                .fixedSize()
-                .tint(Color("AppGreen"))
+                .toggleStyle(ColoredSwitchStyle())
         }
         .padding(12)
         .background(
@@ -43,5 +41,29 @@ struct SettingToggle: View {
                 .shadow(color: Color.black.opacity(0.15), radius: 6, x: 0, y: 3)
         )
         .padding(.horizontal)
+    }
+}
+
+/// The system switch loses its color when the panel is not the active window,
+/// which happens when a display is turned on or off, and then looks turned off.
+private struct ColoredSwitchStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            Capsule()
+                .fill(configuration.isOn ? Color("AppGreen") : Color.black.opacity(0.5))
+                .frame(width: 46, height: 24)
+                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                    Circle()
+                        .fill(.white)
+                        .padding(2)
+                }
+                .animation(.easeInOut(duration: 0.15), value: configuration.isOn)
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+        }
     }
 }
