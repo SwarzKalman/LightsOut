@@ -25,6 +25,7 @@ This is a modified version of [LightsOut](https://github.com/AlonX2/LightsOut) b
 | The built-in display turns off again when an external monitor is reconnected (optional) | [#18](https://github.com/AlonX2/LightsOut/pull/18) by [@Drall15](https://github.com/Drall15) |
 | ⌃⌥⌘L turns on all displays, even if none of them is on | [#11](https://github.com/AlonX2/LightsOut/issues/11) |
 | "Always use mirroring" setting | [#15](https://github.com/AlonX2/LightsOut/issues/15) |
+| "Launch at Login" in the right-click menu | [#20](https://github.com/AlonX2/LightsOut/pull/20) by [@de4me](https://github.com/de4me) |
 | Automatic refresh of the display list | [#19](https://github.com/AlonX2/LightsOut/pull/19) by [@seapancakes1](https://github.com/seapancakes1) |
 | Disconnected displays are remembered after a force quit | [#20](https://github.com/AlonX2/LightsOut/pull/20) by [@de4me](https://github.com/de4me) |
 
