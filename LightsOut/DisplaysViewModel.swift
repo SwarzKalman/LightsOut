@@ -2,6 +2,7 @@
 //  DisplaysViewModel.swift
 //  BlackoutTest
 
+import Combine
 import CoreGraphics
 import SwiftUI
 
@@ -9,7 +10,16 @@ import SwiftUI
 func CGSConfigureDisplayEnabled(_ cid: CGDisplayConfigRef, _ display: UInt32, _ enabled: Bool) -> Int
 
 class DisplaysViewModel: ObservableObject {
-    @Published var displays: [DisplayInfo] = []
+    private static let keepOneDisplayOnKey = "KeepOneDisplayOn"
+
+    @Published var displays: [DisplayInfo] = [] {
+        didSet { observeDisplayStates() }
+    }
+    /// When enabled, the last display that is still on cannot be turned off.
+    @Published var keepOneDisplayOn: Bool = UserDefaults.standard.object(forKey: keepOneDisplayOnKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(keepOneDisplayOn, forKey: Self.keepOneDisplayOnKey) }
+    }
+    private var displayStatesObserver: AnyCancellable?
     private var gammaService = GammaUpdateService()
     private var arrengementCache = DisplayArrangementCacheService()
     
@@ -65,6 +75,12 @@ class DisplaysViewModel: ObservableObject {
     }
     
     func disconnectDisplay(display: DisplayInfo) throws(DisplayError) {
+        guard canTurnOff(display) else {
+            // The list may be stale (e.g. a monitor was unplugged), so let the views re-evaluate.
+            objectWillChange.send()
+            return
+        }
+        
         display.state = .pending
         var cid: CGDisplayConfigRef?
         let beginStatus = CGBeginDisplayConfiguration(&cid)
@@ -90,6 +106,12 @@ class DisplaysViewModel: ObservableObject {
 
     
     func disableDisplay(display: DisplayInfo) throws(DisplayError) {
+        guard canTurnOff(display) else {
+            // The list may be stale (e.g. a monitor was unplugged), so let the views re-evaluate.
+            objectWillChange.send()
+            return
+        }
+        
         display.state = .pending
         
         
@@ -124,9 +146,41 @@ class DisplaysViewModel: ObservableObject {
     func unRegisterMirrors(display: DisplayInfo) {
         for mirror in display.mirroredTo {
             mirror.state = .active
+            mirror.mirrorSource = nil
         }
+        display.mirroredTo.removeAll()
     }
     
+}
+
+// MARK: - Keep one display on
+
+extension DisplaysViewModel {
+    /// Whether turning off `display` is allowed by the "keep one display on" protection.
+    func canTurnOff(_ display: DisplayInfo) -> Bool {
+        return !keepOneDisplayOn || isAnotherDisplayOn(besides: display)
+    }
+    
+    /// Asks the system instead of relying on `displays`, which may still contain unplugged monitors.
+    private func isAnotherDisplayOn(besides display: DisplayInfo) -> Bool {
+        var displayCount: UInt32 = 0
+        CGGetActiveDisplayList(0, nil, &displayCount)
+        var activeDisplays = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
+        CGGetActiveDisplayList(displayCount, &activeDisplays, &displayCount)
+        
+        // A mirror-disabled display can still be reported by the system, although it is black.
+        let notOn = Set(displays.filter { $0.state != .active }.map(\.id))
+        
+        return activeDisplays.prefix(Int(displayCount)).contains { $0 != display.id && !notOn.contains($0) }
+    }
+    
+    /// Whether a display can be turned off depends on the state of all the others,
+    /// so a state change of any display has to refresh every view.
+    private func observeDisplayStates() {
+        displayStatesObserver = Publishers.MergeMany(displays.map { $0.$state.dropFirst() })
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+    }
 }
 
 // MARK: - TurnOn logic
@@ -209,6 +263,7 @@ extension DisplaysViewModel {
         }
         
         alternateDisplay.mirroredTo.append(display)
+        display.mirrorSource = alternateDisplay
         print("Successfully mirrored display \(display.name) to \(alternateDisplay.name).")
     }
     
@@ -243,7 +298,8 @@ extension DisplaysViewModel {
         }
 
         // Update the mirroredTo and mirrorSource relationships
-        display.mirrorSource?.mirroredTo.remove(at: display.mirrorSource!.mirroredTo.firstIndex(of: display)!)
+        display.mirrorSource?.mirroredTo.removeAll { $0 == display }
+        display.mirrorSource = nil
 
         print("Successfully unmirrored display \(display.name).")
     }
