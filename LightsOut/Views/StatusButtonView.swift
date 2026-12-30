@@ -76,7 +76,7 @@ struct StatusButton: View {
             }
         } catch let error {
             errorHandler.handle(error: error) {
-                viewModel.displays.remove(at: viewModel.displays.firstIndex(of: display)!)
+                viewModel.displays.removeAll { $0 == display }
                 viewModel.resetAllDisplays()
                 viewModel.fetchDisplays()
             }
@@ -94,7 +94,7 @@ struct StatusButton: View {
             }
         } catch let error {
             errorHandler.handle(error: error) {
-                viewModel.displays.remove(at: viewModel.displays.firstIndex(of: display)!)
+                viewModel.displays.removeAll { $0 == display }
                 viewModel.resetAllDisplays()
                 viewModel.fetchDisplays()
             }

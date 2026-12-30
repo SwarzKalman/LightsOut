@@ -8,6 +8,8 @@ import SwiftUI
 class DisplayArrangementCacheService {
     private var displayArrangement: DisplayArrangement?
     
+    var hasArrangement: Bool { displayArrangement != nil }
+    
     func cache() throws {
         var displayCount: UInt32 = 0
         let maxDisplays: UInt32 = 32
@@ -33,6 +35,8 @@ class DisplayArrangementCacheService {
         }
         
         for (displayID, position) in displayArrangement!.positions {
+            // Displays may have been unplugged since the arrangement was cached.
+            guard CGDisplayIsOnline(displayID) == 1 else { continue }
             let moveError = CGConfigureDisplayOrigin(config, displayID, Int32(position.x), Int32(position.y))
             guard moveError == .success else {
                 CGCancelDisplayConfiguration(config)

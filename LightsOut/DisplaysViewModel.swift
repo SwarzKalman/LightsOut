@@ -8,13 +8,35 @@ import SwiftUI
 @_silgen_name("CGSConfigureDisplayEnabled")
 func CGSConfigureDisplayEnabled(_ cid: CGDisplayConfigRef, _ display: UInt32, _ enabled: Bool) -> Int
 
+private let displayReconfigurationCallback: CGDisplayReconfigurationCallBack = { _, flags, userInfo in
+    guard !flags.contains(.beginConfigurationFlag), let userInfo else { return }
+    let viewModel = Unmanaged<DisplaysViewModel>.fromOpaque(userInfo).takeUnretainedValue()
+    DispatchQueue.main.async { [weak viewModel] in
+        viewModel?.scheduleRefresh()
+    }
+}
+
 class DisplaysViewModel: ObservableObject {
     @Published var displays: [DisplayInfo] = []
     private var gammaService = GammaUpdateService()
     private var arrengementCache = DisplayArrangementCacheService()
+    private var pendingRefresh: DispatchWorkItem?
     
     init() {
         fetchDisplays()
+        CGDisplayRegisterReconfigurationCallback(displayReconfigurationCallback, Unmanaged.passUnretained(self).toOpaque())
+    }
+    
+    deinit {
+        CGDisplayRemoveReconfigurationCallback(displayReconfigurationCallback, Unmanaged.passUnretained(self).toOpaque())
+    }
+    
+    /// A single change is reported once per display, so wait for the reports to settle before refreshing.
+    fileprivate func scheduleRefresh() {
+        pendingRefresh?.cancel()
+        let refresh = DispatchWorkItem { [weak self] in self?.fetchDisplays() }
+        pendingRefresh = refresh
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: refresh)
     }
     
     func fetchDisplays() {
@@ -24,14 +46,24 @@ class DisplaysViewModel: ObservableObject {
         var activeDisplays = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
         CGGetActiveDisplayList(displayCount, &activeDisplays, &displayCount)
         
-        var new_displays: Set<DisplayInfo> = Set()
-        
         let primaryDisplayID = CGMainDisplayID()
         
-        new_displays = Set(activeDisplays.compactMap { displayID in
+        // Known displays keep their object, so their mirroring links and pending changes survive a refresh.
+        let knownDisplays = Dictionary(displays.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        
+        var new_displays = Set(activeDisplays.prefix(Int(displayCount)).map { displayID in
             var displayName = "Display \(displayID)"
             if let screen = NSScreen.screens.first(where: { $0.displayID == displayID }) {
                 displayName = screen.localizedName
+            }
+            if let known = knownDisplays[displayID] {
+                known.name = displayName
+                known.isPrimary = displayID == primaryDisplayID
+                // A disconnected display that is listed as active was brought back outside of the app.
+                if known.state == .disconnected {
+                    known.state = .active
+                }
+                return known
             }
             return DisplayInfo(
                 id: displayID,
@@ -43,7 +75,9 @@ class DisplaysViewModel: ObservableObject {
         
         // Ensuring the off/pending displays are not "deleted" - manually adding them to the new list.
         for display in displays {
-            if display.state.isOff() || display.state == .pending {
+            // Unlike disconnected ones, mirrored displays stay online until they are unplugged.
+            let isUnplugged = display.state == .mirrored && CGDisplayIsOnline(display.id) != 1
+            if (display.state.isOff() && !isUnplugged) || display.state == .pending {
                 display.isPrimary = false
                 new_displays.insert(display)
             }
@@ -61,7 +95,10 @@ class DisplaysViewModel: ObservableObject {
             return $0.id < $1.id
         }
         
-        try! arrengementCache.cache()
+        // While a display is off the others are rearranged, which must not replace the original arrangement.
+        if !arrengementCache.hasArrangement || displays.allSatisfy({ $0.state == .active }) {
+            try! arrengementCache.cache()
+        }
     }
     
     func disconnectDisplay(display: DisplayInfo) throws(DisplayError) {
