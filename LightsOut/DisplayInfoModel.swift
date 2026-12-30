@@ -7,14 +7,15 @@ import SwiftUI
 import CoreGraphics
 
 enum DisplayState {
-    case mirrored
+    /// Mirrored to keep windows away, and made completely dark.
+    case blackedOut
     case disconnected
     case pending
     case active
     
     func isOff() -> Bool {
         switch self {
-        case .mirrored, .disconnected:
+        case .blackedOut, .disconnected:
             return true
         default:
             return false

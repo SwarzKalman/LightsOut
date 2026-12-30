@@ -30,7 +30,7 @@ This is a modified version of [LightsOut](https://github.com/AlonX2/LightsOut) b
 
 **More convenient**
 - **Built-in off on reconnect:** if unplugging turned the built-in display on, it goes off again when a monitor is connected. Optional, on by default.
-- **Always use mirroring:** use the mirror-based disable without holding Shift. Optional, off by default.
+- **Always black out:** darken displays instead of disconnecting them, without holding Shift. Optional, off by default. (Blacking out was called mirror-based disable in the original.)
 - **Automatic refresh:** the list follows when you plug or unplug a monitor.
 - **Launch at Login** can be changed any time in the right-click menu.
 
@@ -50,7 +50,7 @@ Many of these are based on ideas from the community of the original project:
 | Automatic refresh | [#19](https://github.com/AlonX2/LightsOut/pull/19) by [@seapancakes1](https://github.com/seapancakes1) |
 | Remembered displays, Launch at Login in the menu | [#20](https://github.com/AlonX2/LightsOut/pull/20) by [@de4me](https://github.com/de4me) |
 | Emergency shortcut | [#11](https://github.com/AlonX2/LightsOut/issues/11) |
-| Always use mirroring | [#15](https://github.com/AlonX2/LightsOut/issues/15) |
+| Always black out | [#15](https://github.com/AlonX2/LightsOut/issues/15) |
 | Update window fix | [#9](https://github.com/AlonX2/LightsOut/issues/9) |
 
 ## License

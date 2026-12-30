@@ -26,7 +26,7 @@ private let displayReconfigurationCallback: CGDisplayReconfigurationCallBack = {
 class DisplaysViewModel: ObservableObject {
     private static let keepOneDisplayOnKey = "KeepOneDisplayOn"
     private static let turnOffBuiltInOnReconnectKey = "TurnOffBuiltInOnReconnect"
-    private static let alwaysUseMirroringKey = "AlwaysUseMirroring"
+    private static let alwaysBlackOutKey = "AlwaysBlackOut"
 
     @Published var displays: [DisplayInfo] = [] {
         didSet { observeDisplayStates() }
@@ -40,9 +40,9 @@ class DisplaysViewModel: ObservableObject {
     @Published var turnOffBuiltInOnReconnect: Bool = UserDefaults.standard.object(forKey: turnOffBuiltInOnReconnectKey) as? Bool ?? true {
         didSet { UserDefaults.standard.set(turnOffBuiltInOnReconnect, forKey: Self.turnOffBuiltInOnReconnectKey) }
     }
-    /// When enabled, displays are turned off by mirroring even without holding Shift.
-    @Published var alwaysUseMirroring: Bool = UserDefaults.standard.bool(forKey: alwaysUseMirroringKey) {
-        didSet { UserDefaults.standard.set(alwaysUseMirroring, forKey: Self.alwaysUseMirroringKey) }
+    /// When enabled, displays are blacked out instead of disconnected, even without holding Shift.
+    @Published var alwaysBlackOut: Bool = UserDefaults.standard.bool(forKey: alwaysBlackOutKey) {
+        didSet { UserDefaults.standard.set(alwaysBlackOut, forKey: Self.alwaysBlackOutKey) }
     }
     private var displayStatesObserver: AnyCancellable?
     private var gammaService = GammaUpdateService()
@@ -110,7 +110,7 @@ class DisplaysViewModel: ObservableObject {
         // Ensuring the off/pending displays are not "deleted" - manually adding them to the new list.
         for display in displays {
             // Unlike disconnected ones, mirrored displays stay online until they are unplugged.
-            let isUnplugged = display.state == .mirrored && CGDisplayIsOnline(display.id) != 1
+            let isUnplugged = display.state == .blackedOut && CGDisplayIsOnline(display.id) != 1
             if (display.state.isOff() && !isUnplugged) || display.state == .pending {
                 display.isPrimary = false
                 new_displays.insert(display)
@@ -204,7 +204,7 @@ class DisplaysViewModel: ObservableObject {
         case .disconnected:
             try reconnectDisplay(display: display)
         // Pending means the display is being mirrored and dimmed, which enabling it stops.
-        case .mirrored, .pending:
+        case .blackedOut, .pending:
             try enableDisplay(display: display)
         default:
             break
@@ -325,7 +325,7 @@ extension DisplaysViewModel {
               isAnyPhysicalDisplayOn(besides: builtIn) else { return }
         
         do {
-            if previousState == .mirrored {
+            if previousState == .blackedOut {
                 try disableDisplay(display: builtIn)
             } else {
                 try disconnectDisplay(display: builtIn)
