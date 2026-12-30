@@ -84,7 +84,7 @@ struct ContentView: View {
             )
             SettingToggle(
                 title: "Always black out",
-                subtitle: "Darken instead of disconnecting",
+                subtitle: "External displays too, not just built-in",
                 icon: "moon",
                 iconWhenOn: "moon.fill",
                 isOn: $viewModel.alwaysBlackOut
@@ -92,7 +92,7 @@ struct ContentView: View {
 
             // Footer Section
             VStack(spacing: 0) {
-                Text("Screens black? ⌃⌥⌘L turns on all displays")
+                Text("Screens black? Press ⌃⌥⌘L, twice if needed")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.gray)
                 FooterText(isShiftPressed: $isShiftPressed)
@@ -128,7 +128,7 @@ struct FooterText: View {
                     )
             }
 
-            Text(viewModel.alwaysBlackOut ? "Displays are blacked out, not disconnected " : "to black out instead ")
+            Text(viewModel.alwaysBlackOut ? "Displays are blacked out, not disconnected " : "to turn off the other way ")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(Color.gray)
 

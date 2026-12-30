@@ -6,7 +6,7 @@ import XCTest
 
 final class BlackOutTests: DisplayTestCase {
     func testBlackOutAndTurnOn() throws {
-        try app.disableDisplay(display: builtIn)
+        try app.turnOff(builtIn, .blackOut)
         XCTAssertEqual(builtIn.state, .pending)
         time.pass(3)
         XCTAssertEqual(builtIn.state, .blackedOut)
@@ -18,7 +18,7 @@ final class BlackOutTests: DisplayTestCase {
     }
     
     func testTurningOnWhilePending() throws {
-        try app.disableDisplay(display: builtIn)
+        try app.turnOff(builtIn, .blackOut)
         time.pass(0.3)
         try app.turnOnDisplay(display: builtIn)
         time.pass(10)
@@ -36,7 +36,7 @@ final class BlackOutTests: DisplayTestCase {
     }
     
     func testUnpluggingTheSourceWhilePending() throws {
-        try app.disableDisplay(display: builtIn)
+        try app.turnOff(builtIn, .blackOut)
         time.pass(0.3)
         mac.unplug(externalID)
         time.pass(10)
@@ -111,7 +111,7 @@ final class BlackOutTests: DisplayTestCase {
     
     func testFailingToBlackOutKeepsThePicture() {
         mac.brokenDisplay = builtInID
-        XCTAssertThrowsError(try app.disableDisplay(display: builtIn))
+        XCTAssertThrowsError(try app.turnOff(builtIn, .blackOut))
         time.pass(5)
         assertPictureOnly(on: builtInID, externalID)
     }
@@ -170,7 +170,7 @@ final class BlackOutTests: DisplayTestCase {
         startMac(externals: 2)
         try blackOut(builtIn)
         let source = mac.monitors[builtInID]!.mirrorSource!
-        try app.disconnectDisplay(display: display(source)!)
+        try app.turnOff(display(source)!, .disconnect)
         time.pass(10)
         XCTAssertTrue(mac.showsPicture(builtInID))
         assertHonest()

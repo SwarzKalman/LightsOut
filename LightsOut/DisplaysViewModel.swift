@@ -22,9 +22,19 @@ import SwiftUI
 /// the display is on again. If only the darkness is lost (macOS resets the colors), it is made dark again.
 ///
 /// Sleep: the displays are never changed while the screens are asleep, because that blocks the app until they
-/// wake up. A disconnected built-in display is turned on when they wake up, otherwise an external monitor may
-/// stay black. A blacked out one needs no change, it stays dark.
+/// wake up. Changing them right after waking up is even worse: a dock connects its monitors again at that time,
+/// and then all screens may stay black although macOS reports them as on. So the app waits until the displays
+/// have settled (`isSettling`). This is why the built-in display is blacked out by default: that needs no change
+/// after waking up. A disconnected one has to be turned on, otherwise an external monitor may stay black.
 class DisplaysViewModel: ObservableObject {
+    enum TurnOffMethod {
+        case blackOut
+        case disconnect
+    }
+    
+    /// Seconds after waking up until the displays can be changed safely.
+    private static let settlingTime: TimeInterval = 15
+    
     private static let keepOneDisplayOnKey = "KeepOneDisplayOn"
     private static let turnOffBuiltInOnReconnectKey = "TurnOffBuiltInOnReconnect"
     private static let alwaysBlackOutKey = "AlwaysBlackOut"
@@ -41,12 +51,12 @@ class DisplaysViewModel: ObservableObject {
     @Published var turnOffBuiltInOnReconnect: Bool {
         didSet { defaults.set(turnOffBuiltInOnReconnect, forKey: Self.turnOffBuiltInOnReconnectKey) }
     }
-    /// When enabled, displays are blacked out instead of disconnected, even without holding Shift.
+    /// When enabled, external displays are blacked out too instead of being disconnected.
     @Published var alwaysBlackOut: Bool {
         didSet { defaults.set(alwaysBlackOut, forKey: Self.alwaysBlackOutKey) }
     }
     
-    /// A display the app keeps dark. Its state is `.pending` or `.blackedOut`, and no other display has these.
+    /// A display the app keeps dark. Its state is `.pending` or `.blackedOut`.
     private struct BlackOut {
         let startedAt: Date
         var source: CGDirectDisplayID
@@ -59,6 +69,8 @@ class DisplaysViewModel: ObservableObject {
     private let disconnectedDisplaysStore: DisconnectedDisplaysStore
     
     private var blackOuts: [CGDirectDisplayID: BlackOut] = [:]
+    /// Displays the user has turned off right after waking up. They are `.pending` until the displays have settled.
+    private var delayedTurnOffs: [CGDirectDisplayID: TurnOffMethod] = [:]
     /// Where the displays are while all of them are on.
     private var arrangement: [CGDirectDisplayID: CGPoint] = [:]
     private var lastChange: Date
@@ -68,6 +80,9 @@ class DisplaysViewModel: ObservableObject {
     
     private var screensAreAsleep = false
     private var lastWake: Date?
+    /// The displays have just woken up, and changing them may leave them without a picture.
+    private var isSettling = false
+    private var hasChangedWhileSettling = false
     /// Turned on because of sleeping, it has to be checked whether that worked.
     private var builtInTurnedOnForSleep: DisplayInfo?
     /// Turned off for a moment to get back their signal.
@@ -78,7 +93,8 @@ class DisplaysViewModel: ObservableObject {
     private var pendingBlackOutCheck: AnyCancellable?
     private var pendingBuiltInRestore: AnyCancellable?
     private var pendingBuiltInTurnOff: AnyCancellable?
-    private var pendingWakeCheck: AnyCancellable?
+    private var pendingWakeStep: AnyCancellable?
+    private var pendingRestart: AnyCancellable?
     
     init(system: DisplaySystem, scheduler: ActionScheduler, defaults: UserDefaults = .standard) {
         self.system = system
@@ -121,6 +137,12 @@ class DisplaysViewModel: ObservableObject {
     private func reported(_ display: DisplayInfo) -> SystemDisplay? {
         return system.onlineDisplays().first { $0.id == display.id }
     }
+    
+    /// Every change of the displays has to go through here.
+    private func change(_ action: () throws -> Void) throws {
+        try action()
+        if isSettling { hasChangedWhileSettling = true }
+    }
 }
 
 // MARK: - Following the system
@@ -147,12 +169,14 @@ extension DisplaysViewModel {
             blackOuts[id] = nil
             system.restorePicture(of: id)
         }
+        let restartingIDs = restartingDisplays.map(\.id)
+        delayedTurnOffs = delayedTurnOffs.filter { onlineIDs.contains($0.key) || restartingIDs.contains($0.key) }
         
         let knownDisplays = Dictionary(displays.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var newDisplays: [DisplayInfo] = []
         for reported in online {
-            let isBlackedOut = blackOuts[reported.id] != nil
-            guard reported.isActive || reported.mirrorSource != nil || isBlackedOut else { continue }
+            let isTurnedOff = blackOuts[reported.id] != nil || delayedTurnOffs[reported.id] != nil
+            guard reported.isActive || reported.mirrorSource != nil || isTurnedOff else { continue }
             
             let state: DisplayState = reported.mirrorSource == nil ? .active : .mirrored
             // Known displays keep their object, because the views are watching it.
@@ -166,7 +190,7 @@ extension DisplaysViewModel {
             // Displays without a screen keep the name they had before.
             display.name = reported.name ?? display.name
             display.isPrimary = reported.isPrimary
-            if !isBlackedOut { display.state = state }
+            if !isTurnedOff { display.state = state }
             newDisplays.append(display)
         }
         
@@ -207,7 +231,8 @@ extension DisplaysViewModel {
         }
         do {
             // Saving it permanently would also save which displays are mirrored.
-            try system.move(origins, permanently: displays.allSatisfy { $0.state == .active })
+            let isEverythingOn = displays.allSatisfy { $0.state == .active }
+            try change { try system.move(origins, permanently: isEverythingOn) }
         } catch {
             displaysLog.error("Failed to restore the arrangement: \(String(describing: error), privacy: .public)")
         }
@@ -217,11 +242,59 @@ extension DisplaysViewModel {
 // MARK: - Turning displays off and on
 
 extension DisplaysViewModel {
-    func disconnectDisplay(display: DisplayInfo) throws(DisplayError) {
-        guard try prepareTurningOff(display) else { return }
+    /// How clicking a display turns it off. Holding Shift chooses the other method.
+    func turnOffMethod(for display: DisplayInfo, isShiftPressed: Bool = false) -> TurnOffMethod {
+        if alwaysBlackOut { return .blackOut }
+        // Unlike disconnecting, blacking out the built-in display is safe when the Mac goes to sleep.
+        return display.isBuiltIn != isShiftPressed ? .blackOut : .disconnect
+    }
+    
+    func turnOff(_ display: DisplayInfo, _ method: TurnOffMethod) throws(DisplayError) {
+        guard display.state.isOn, canTurnOff(display) else {
+            // The list may be stale (e.g. a monitor was unplugged), so let the views re-evaluate.
+            objectWillChange.send()
+            return
+        }
+        if isSettling {
+            displaysLog.notice("Turning off display \(display.id, privacy: .public) after the displays have settled")
+            delayedTurnOffs[display.id] = method
+            display.state = .pending
+            return
+        }
         
+        try releaseMirroring(of: display)
+        try turnOnDisplaysBlackedOut(through: display)
+        if display.isBuiltIn { builtInStateBeforeRestore = nil }
+        switch method {
+        case .blackOut: try blackOut(display)
+        case .disconnect: try disconnect(display)
+        }
+    }
+    
+    private func turnOffDelayedDisplays() {
+        let delayed = delayedTurnOffs
+        delayedTurnOffs = [:]
+        for display in displays {
+            // It may be disconnected already, if it was unplugged while it was restarting.
+            guard let method = delayed[display.id], display.state == .pending else { continue }
+            display.state = stateWithoutApp(display)
+            do throws(DisplayError) { try turnOff(display, method) } catch {}
+        }
+    }
+    
+    /// A display that is waiting to be turned off still has its picture.
+    private func isStillOn(_ display: DisplayInfo) -> Bool {
+        return display.state.isOn || delayedTurnOffs[display.id] != nil
+    }
+    
+    /// The state of a display that is not turned off by the app.
+    private func stateWithoutApp(_ display: DisplayInfo) -> DisplayState {
+        return reported(display)?.mirrorSource == nil ? .active : .mirrored
+    }
+    
+    private func disconnect(_ display: DisplayInfo) throws(DisplayError) {
         do {
-            try system.setEnabled(false, for: display.id)
+            try change { try system.setEnabled(false, for: display.id) }
         } catch {
             throw failure("Failed to disconnect '\(display.name)'.", error)
         }
@@ -229,9 +302,8 @@ extension DisplaysViewModel {
         disconnectedDisplaysStore.save(displays)
     }
     
-    /// Blacks out the display: it stays connected, but gets completely dark.
-    func disableDisplay(display: DisplayInfo) throws(DisplayError) {
-        guard try prepareTurningOff(display) else { return }
+    /// The display stays connected, but gets completely dark.
+    private func blackOut(_ display: DisplayInfo) throws(DisplayError) {
         guard let source = displays.first(where: { $0 != display && $0.state == .active && reported($0)?.isActive == true }) else {
             throw DisplayError(msg: "'\(display.name)' can only be blacked out while another display is on.")
         }
@@ -239,7 +311,7 @@ extension DisplaysViewModel {
         // Mirroring may show the picture for a moment, or reset the darkness.
         system.makeDark(display.id)
         do {
-            try system.setMirrorSource(source.id, for: display.id)
+            try change { try system.setMirrorSource(source.id, for: display.id) }
         } catch {
             system.restorePicture(of: display.id)
             throw failure("Failed to black out '\(display.name)'.", error)
@@ -257,18 +329,24 @@ extension DisplaysViewModel {
         case .disconnected:
             try reconnect(display)
         case .blackedOut, .pending:
-            try stopBlackingOut(display)
+            if delayedTurnOffs.removeValue(forKey: display.id) != nil {
+                display.state = stateWithoutApp(display)
+            } else {
+                try stopBlackingOut(display)
+            }
         case .active, .mirrored:
             break
         }
     }
     
     /// Turns on every display and returns the ones that could not be turned on.
+    /// If all of them are on already, but the user cannot see anything, it gets back their signal.
     @discardableResult
     func resetAllDisplays() -> [DisplayInfo] {
         displaysLog.notice("Turning on all displays")
         builtInStateBeforeRestore = nil
         pendingBuiltInTurnOff = nil
+        let isEverythingOn = displays.allSatisfy { $0.state == .active }
         var failed: [DisplayInfo] = []
         for display in displays {
             do throws(DisplayError) {
@@ -283,6 +361,12 @@ extension DisplaysViewModel {
         }
         system.restoreDefaults()
         scheduleRefresh()
+        if isSettling {
+            // Restarting them now could make it worse, but it is done as soon as it is safe.
+            hasChangedWhileSettling = true
+        } else if isEverythingOn {
+            restartExternalDisplays()
+        }
         return failed
     }
     
@@ -292,22 +376,9 @@ extension DisplaysViewModel {
         fetchDisplays()
     }
     
-    /// Returns whether the display can be turned off now.
-    private func prepareTurningOff(_ display: DisplayInfo) throws(DisplayError) -> Bool {
-        guard display.state.isOn, canTurnOff(display) else {
-            // The list may be stale (e.g. a monitor was unplugged), so let the views re-evaluate.
-            objectWillChange.send()
-            return false
-        }
-        try releaseMirroring(of: display)
-        try turnOnDisplaysBlackedOut(through: display)
-        if display.isBuiltIn { builtInStateBeforeRestore = nil }
-        return true
-    }
-    
     private func reconnect(_ display: DisplayInfo) throws(DisplayError) {
         do {
-            try system.setEnabled(true, for: display.id)
+            try change { try system.setEnabled(true, for: display.id) }
         } catch {
             // It may be on already, for example because the lid was opened.
             guard reported(display) != nil else {
@@ -397,9 +468,10 @@ extension DisplaysViewModel {
         displaysLog.notice("Display \(display.id, privacy: .public) is not mirrored anymore, showing its picture")
         endBlackOut(of: display, state: .active)
         
-        // Without another monitor it was the unplugging that turned it on.
-        if display.isBuiltIn, !isAnyPhysicalDisplayOn(besides: display) {
+        // It was turned on by unplugging, or by a dock that connected its monitor again after sleep.
+        if display.isBuiltIn, justWokeUp || !isAnyPhysicalDisplayOn(besides: display) {
             builtInStateBeforeRestore = .blackedOut
+            scheduleBuiltInTurnOff()
         }
     }
     
@@ -409,7 +481,7 @@ extension DisplaysViewModel {
         
         if reported(display)?.mirrorSource != nil {
             do {
-                try system.setMirrorSource(nil, for: display.id)
+                try change { try system.setMirrorSource(nil, for: display.id) }
             } catch {
                 // The system may have ended the mirroring in the meantime, then there is nothing left to do.
                 if reported(display)?.mirrorSource != nil {
@@ -449,11 +521,14 @@ extension DisplaysViewModel {
     
     func startMirroring(_ display: DisplayInfo) throws(DisplayError) {
         guard display.state == .active, let source = mirroringSource(for: display) else { return }
+        guard !isSettling else {
+            throw DisplayError(msg: "The displays are still waking up. Try again in a few seconds.")
+        }
         
         try releaseMirroring(of: display)
         try turnOnDisplaysBlackedOut(through: display)
         do {
-            try system.setMirrorSource(source.id, for: display.id)
+            try change { try system.setMirrorSource(source.id, for: display.id) }
         } catch {
             throw failure("Failed to show '\(source.name)' on '\(display.name)'.", error)
         }
@@ -474,7 +549,7 @@ extension DisplaysViewModel {
             guard mirror == display || source == display.id else { continue }
             if source != nil {
                 do {
-                    try system.setMirrorSource(nil, for: mirror.id)
+                    try change { try system.setMirrorSource(nil, for: mirror.id) }
                 } catch {
                     guard reported(mirror)?.mirrorSource == nil else {
                         throw failure("Failed to stop mirroring on '\(mirror.name)'.", error)
@@ -533,28 +608,26 @@ extension DisplaysViewModel {
     
     private func turnOffRestoredBuiltInDisplayIfNeeded() {
         guard !screensAreAsleep, turnOffBuiltInOnReconnect, let previousState = builtInStateBeforeRestore else { return }
-        // The built-in display may be the only one with a picture in these cases.
-        guard !system.isScreenLocked, !justWokeUp else {
-            displaysLog.notice("Keeping the built-in display on: locked or just woke up")
-            return
-        }
         
         refresh()
         guard let builtIn = builtInDisplay, builtIn.state == .active, isAnyPhysicalDisplayOn(besides: builtIn) else { return }
+        
+        // The built-in display may be the only one with a picture in these cases, so try again later.
+        guard !system.isScreenLocked, !justWokeUp else {
+            pendingBuiltInTurnOff = scheduler.after(5) { [weak self] in self?.turnOffRestoredBuiltInDisplayIfNeeded() }
+            return
+        }
+        
         displaysLog.notice("Turning the built-in display off again")
         do throws(DisplayError) {
-            if previousState == .blackedOut {
-                try disableDisplay(display: builtIn)
-            } else {
-                try disconnectDisplay(display: builtIn)
-            }
+            try turnOff(builtIn, previousState == .blackedOut ? .blackOut : .disconnect)
         } catch {
             refresh()
         }
     }
     
     private func isAnyPhysicalDisplayOn(besides display: DisplayInfo) -> Bool {
-        let notOn = Set(displays.filter { !$0.state.isOn }.map(\.id))
+        let notOn = Set(displays.filter { !isStillOn($0) }.map(\.id))
         return system.onlineDisplays().contains {
             $0.id != display.id && $0.isPhysical && $0.isActive && !notOn.contains($0.id)
         }
@@ -570,11 +643,12 @@ extension DisplaysViewModel {
         pendingBlackOutCheck = nil
         pendingBuiltInRestore = nil
         pendingBuiltInTurnOff = nil
-        pendingWakeCheck = nil
+        pendingWakeStep = nil
+        pendingRestart = nil
     }
     
     /// If the screens are still awake, the built-in display can be turned on before the Mac goes to sleep,
-    /// so nothing has to change after waking up.
+    /// so nothing has to change after waking up. It fails if the screens fall asleep at the same moment.
     private func systemWillSleep() {
         pendingBuiltInTurnOff = nil
         guard !screensAreAsleep else { return }
@@ -585,63 +659,91 @@ extension DisplaysViewModel {
         guard screensAreAsleep else { return wokeUp() }
         
         // Waking up the screens is normally reported separately. Make sure that missing it does not stop the app.
-        pendingWakeCheck = scheduler.after(5) { [weak self] in
+        pendingWakeStep = scheduler.after(5) { [weak self] in
             guard let self, self.screensAreAsleep, self.system.onlineDisplays().contains(where: { !$0.isAsleep }) else { return }
             self.wokeUp()
         }
     }
     
-    /// Changing the displays seconds after waking up can leave monitors behind a dock without a signal,
-    /// so everything that needs a change is done right away.
     private func wokeUp() {
-        screensAreAsleep = false
-        lastWake = scheduler.now
-        lastChange = scheduler.now
+        let now = scheduler.now
+        // The Mac and the screens report it separately.
+        if !screensAreAsleep, let lastWake, now.timeIntervalSince(lastWake) < 5 { return }
         
-        turnOnRestartingDisplays()
-        builtInTurnedOnForSleep = turnOnBuiltInDisplay(reason: "the screens woke up") ?? builtInTurnedOnForSleep
+        screensAreAsleep = false
+        lastWake = now
+        lastChange = now
+        isSettling = true
+        hasChangedWhileSettling = false
         checkBlackOuts()
         scheduleRefresh()
-        
-        pendingWakeCheck = scheduler.after(1.5) { [weak self] in self?.checkBuiltInDisplayAfterWake() }
+        pendingWakeStep = scheduler.after(3) { [weak self] in self?.checkMonitorsAfterWake() }
     }
     
-    private func checkBuiltInDisplayAfterWake() {
-        var isTurnedOnLate = turnOnBuiltInDisplay(reason: "it was still off after waking up") != nil
-        if let builtIn = builtInTurnedOnForSleep, reported(builtIn)?.isActive != true {
-            // The previous attempt had no effect. With a closed lid this one does nothing either.
-            try? system.setEnabled(true, for: builtIn.id)
-            isTurnedOnLate = reported(builtIn)?.isActive == true
+    /// If the monitor was unplugged during sleep, there is no picture anywhere, and no signal to lose. So do not wait.
+    private func checkMonitorsAfterWake() {
+        if let builtIn = builtInDisplay, builtIn.state == .disconnected, !isAnyPhysicalDisplayOn(besides: builtIn) {
+            turnOnRestartingDisplays()
+            if turnOnBuiltInDisplay(reason: "no other display is on after waking up") != nil {
+                builtInStateBeforeRestore = .disconnected
+            }
         }
-        builtInTurnedOnForSleep = nil
-        displaysLog.notice("Woke up, built-in display turned on late: \(isTurnedOnLate, privacy: .public)")
-        
-        guard isTurnedOnLate else { return }
-        // This may have taken the signal of the external monitors. A dock needs some time before getting it back.
-        pendingWakeCheck = scheduler.after(15) { [weak self] in self?.restartExternalDisplays() }
+        pendingWakeStep = scheduler.after(Self.settlingTime - 3) { [weak self] in self?.displaysHaveSettled() }
     }
     
-    private func restartExternalDisplays() {
-        guard let builtIn = builtInDisplay, builtIn.state == .active, reported(builtIn)?.isActive == true else { return }
+    private func displaysHaveSettled() {
+        turnOnRestartingDisplays()
+        checkBuiltInTurnedOnForSleep()
+        builtInTurnedOnForSleep = turnOnBuiltInDisplay(reason: "the displays have settled after waking up") ?? builtInTurnedOnForSleep
+        displaysLog.notice("Displays have settled, changed after waking up: \(self.hasChangedWhileSettling, privacy: .public)")
         
-        for display in displays where !display.isBuiltIn && display.state == .active {
+        guard hasChangedWhileSettling else { return finishSettling() }
+        pendingWakeStep = scheduler.after(3) { [weak self] in
+            self?.checkBuiltInTurnedOnForSleep()
+            self?.restartExternalDisplays()
+            self?.pendingWakeStep = self?.scheduler.after(5) { [weak self] in self?.finishSettling() }
+        }
+    }
+    
+    /// Turning it on may report success without any effect. With a closed lid trying it again does nothing either.
+    private func checkBuiltInTurnedOnForSleep() {
+        guard let builtIn = builtInTurnedOnForSleep, reported(builtIn)?.isActive != true else { return }
+        displaysLog.notice("The built-in display is still off, turning it on again")
+        try? change { try system.setEnabled(true, for: builtIn.id) }
+    }
+    
+    private func finishSettling() {
+        builtInTurnedOnForSleep = nil
+        isSettling = false
+        turnOffDelayedDisplays()
+    }
+    
+    /// Gets back the picture of displays that are black although macOS reports them as on.
+    /// For the Mac this is the same as unplugging the monitors for a moment, so the built-in display must be on.
+    private func restartExternalDisplays() {
+        guard let builtIn = builtInDisplay, isStillOn(builtIn), reported(builtIn)?.isActive == true else { return }
+        
+        for display in displays where !display.isBuiltIn && isStillOn(display) && display.state != .mirrored {
             displaysLog.notice("Restarting display \(display.id, privacy: .public)")
             do throws(DisplayError) {
-                try disconnectDisplay(display: display)
+                try disconnect(display)
                 restartingDisplays.append(display)
             } catch {}
         }
-        pendingWakeCheck = scheduler.after(2) { [weak self] in self?.turnOnRestartingDisplays() }
+        pendingRestart = scheduler.after(2) { [weak self] in self?.turnOnRestartingDisplays() }
     }
     
     private func turnOnRestartingDisplays() {
         for display in restartingDisplays {
-            do throws(DisplayError) { try turnOnDisplay(display: display) } catch {}
+            guard display.state == .disconnected else { continue }
+            do throws(DisplayError) { try reconnect(display) } catch { continue }
+            if delayedTurnOffs[display.id] != nil { display.state = .pending }
         }
         restartingDisplays = []
     }
     
     /// Returns the built-in display if it was disconnected and could be turned on.
+    @discardableResult
     private func turnOnBuiltInDisplay(reason: String) -> DisplayInfo? {
         guard let builtIn = builtInDisplay, builtIn.state == .disconnected else { return nil }
         do throws(DisplayError) {

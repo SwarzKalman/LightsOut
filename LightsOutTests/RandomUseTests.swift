@@ -24,7 +24,7 @@ final class RandomUseTests: DisplayTestCase {
     }
     
     /// Waits after every step, like a person would.
-    func testSlowUse() { use(pauses: [40]) }
+    func testSlowUse() { use(pauses: [60]) }
     
     /// Does the next step while the previous one is still in progress.
     func testQuickUse() { use(pauses: [0, 0.2, 0.6, 1.2, 2.5, 4, 16, 18]) }
@@ -42,9 +42,9 @@ final class RandomUseTests: DisplayTestCase {
                 time.pass(pause)
                 history.append("\(pause)s")
                 
-                if pause >= 40 { assertSettled(seed, history) }
+                if pause >= 60 { assertSettled(seed, history) }
             }
-            time.pass(40)
+            time.pass(60)
             assertSettled(seed, history)
             XCTAssertEqual(mac.changesWhileAsleep, 0, "seed \(seed): \(history.joined(separator: ", "))")
         }
@@ -64,8 +64,8 @@ final class RandomUseTests: DisplayTestCase {
         let seconds = [1.0, 6, 40, 3600].randomElement(using: &numbers)!
         
         switch step {
-        case .blackOut: if let display { try? app.disableDisplay(display: display) }
-        case .disconnect: if let display { try? app.disconnectDisplay(display: display) }
+        case .blackOut: if let display { try? app.turnOff(display, .blackOut) }
+        case .disconnect: if let display { try? app.turnOff(display, .disconnect) }
         case .turnOn: if let display { try? app.turnOnDisplay(display: display) }
         case .mirror: if let display { try? app.startMirroring(display) }
         case .stopMirroring: if let display { try? app.stopMirroring(display) }
@@ -80,13 +80,7 @@ final class RandomUseTests: DisplayTestCase {
             time.pass(seconds / 2)
             mac.wakeScreens()
         case .macSleep:
-            mac.report(.systemWillSleep)
-            time.pass(0.1)
-            mac.sleepScreens()
-            time.pass(seconds)
-            mac.report(.systemWokeUp)
-            time.pass(0.3)
-            mac.wakeScreens()
+            sleepMac(for: seconds, isTooFast: Bool.random(using: &numbers))
         case .resetColors: mac.resetColors()
         case .endMirroring: if let display { mac.endMirroring(display.id) }
         }
