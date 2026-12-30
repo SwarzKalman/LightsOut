@@ -36,7 +36,8 @@ class DisplayArrangementCacheService {
         
         for (displayID, position) in displayArrangement!.positions {
             // Displays may have been unplugged since the arrangement was cached.
-            guard CGDisplayIsOnline(displayID) == 1 else { continue }
+            // Moving a mirrored display would end the mirroring.
+            guard CGDisplayIsOnline(displayID) == 1, CGDisplayMirrorsDisplay(displayID) == kCGNullDirectDisplay else { continue }
             let moveError = CGConfigureDisplayOrigin(config, displayID, Int32(position.x), Int32(position.y))
             guard moveError == .success else {
                 CGCancelDisplayConfiguration(config)

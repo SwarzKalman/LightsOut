@@ -10,6 +10,8 @@ struct StatusButton: View {
         switch display.state {
         case .blackedOut:
             return "Blacked out"
+        case .mirrored:
+            return "Mirrored"
         case .disconnected:
             return "Disabled"
         case .active:
@@ -21,7 +23,7 @@ struct StatusButton: View {
     
     /// The last display that is on cannot be turned off while the protection is enabled.
     private var isLocked: Bool {
-        display.state == .active && !viewModel.canTurnOff(display)
+        (display.state == .active || display.state == .mirrored) && !viewModel.canTurnOff(display)
     }
     
     private var statusColor: Color {
@@ -31,7 +33,7 @@ struct StatusButton: View {
             return Color("AppRed-Bright")
         case .disconnected:
             return Color("AppRed")
-        case .active:
+        case .active, .mirrored:
             return Color("AppGreen")
         case .pending:
             return Color("AppBlue")
@@ -86,9 +88,7 @@ struct StatusButton: View {
         } catch let error {
             // Only a disconnected display can be gone for good without the system telling us.
             let forget = display.state == .disconnected ? { viewModel.forgetDisplay(display) } : nil
-            errorHandler.handle(error: error, removeFromList: forget) {
-                viewModel.fetchDisplays()
-            }
+            errorHandler.handle(error: error, removeFromList: forget, postaction: { viewModel.fetchDisplays() })
         }
     }
 }

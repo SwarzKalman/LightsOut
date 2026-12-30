@@ -84,7 +84,7 @@ struct ContentView: View {
             )
             SettingToggle(
                 title: "Always black out",
-                subtitle: "Darkens displays, does not disconnect them",
+                subtitle: "Darken instead of disconnecting",
                 icon: "moon",
                 iconWhenOn: "moon.fill",
                 isOn: $viewModel.alwaysBlackOut
