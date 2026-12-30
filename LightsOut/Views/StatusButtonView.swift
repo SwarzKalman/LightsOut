@@ -8,8 +8,8 @@ struct StatusButton: View {
     @State private var isAnimating = false
     private var statusText: String {
         switch display.state {
-        case .mirrored:
-            return "Mirrored"
+        case .blackedOut:
+            return "Blacked out"
         case .disconnected:
             return "Disabled"
         case .active:
@@ -27,7 +27,7 @@ struct StatusButton: View {
     private var statusColor: Color {
         if isLocked { return .gray }
         switch display.state {
-        case .mirrored:
+        case .blackedOut:
             return Color("AppRed-Bright")
         case .disconnected:
             return Color("AppRed")
@@ -70,15 +70,15 @@ struct StatusButton: View {
 
             // Check if the Shift key is pressed
             let shiftPressed = NSEvent.modifierFlags.contains(.shift)
-            handleTap(useMirroring: shiftPressed || viewModel.alwaysUseMirroring)
+            handleTap(blackOut: shiftPressed || viewModel.alwaysBlackOut)
         }
     }
 
-    private func handleTap(useMirroring: Bool) {
+    private func handleTap(blackOut: Bool) {
         do {
             if display.state.isOff() {
                 try viewModel.turnOnDisplay(display: display)
-            } else if useMirroring {
+            } else if blackOut {
                 try viewModel.disableDisplay(display: display)
             } else {
                 try viewModel.disconnectDisplay(display: display)

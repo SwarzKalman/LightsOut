@@ -54,7 +54,7 @@ class GammaUpdateService {
                 print("Applied zero gamma to display \(display.id) \(runs) times")
                 timer.invalidate()
                 self?.gammaUpdateTimers[display] = nil
-                display.state = .mirrored
+                display.state = .blackedOut
             }
         }
         

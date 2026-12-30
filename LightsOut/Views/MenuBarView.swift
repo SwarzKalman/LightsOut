@@ -83,11 +83,11 @@ struct ContentView: View {
                 isOn: $viewModel.turnOffBuiltInOnReconnect
             )
             SettingToggle(
-                title: "Always use mirroring",
-                subtitle: "Mirror-based disable without Shift",
-                icon: "rectangle.on.rectangle",
-                iconWhenOn: "rectangle.fill.on.rectangle.fill",
-                isOn: $viewModel.alwaysUseMirroring
+                title: "Always black out",
+                subtitle: "Darkens displays, does not disconnect them",
+                icon: "moon",
+                iconWhenOn: "moon.fill",
+                isOn: $viewModel.alwaysBlackOut
             )
 
             // Footer Section
@@ -112,7 +112,7 @@ struct FooterText: View {
 
     var body: some View {
         HStack(spacing: 4) {
-            if !viewModel.alwaysUseMirroring {
+            if !viewModel.alwaysBlackOut {
                 Text("Hold")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(Color.gray)
@@ -128,7 +128,7 @@ struct FooterText: View {
                     )
             }
 
-            Text(viewModel.alwaysUseMirroring ? "Using a mirror-based disable " : "to use a mirror-based disable ")
+            Text(viewModel.alwaysBlackOut ? "Displays are blacked out, not disconnected " : "to black out instead ")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(Color.gray)
 
