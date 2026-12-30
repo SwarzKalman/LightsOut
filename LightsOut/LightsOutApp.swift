@@ -22,6 +22,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var updateController: SPUStandardUpdaterController!
     var contextMenuManager: ContextMenuManager!
     var turnOnAllHotKey: GlobalHotKey?
+    private var panelScreenID: CGDirectDisplayID?
     
     func applicationDidFinishLaunching(_ notification: Notification) {
         popover = NSPopover()
@@ -40,6 +41,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.popover.performClose(nil)
             }
         }
+        
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screensChanged),
+            name: NSApplication.didChangeScreenParametersNotification, object: nil
+        )
         
         updateController = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
         
@@ -93,11 +99,32 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         let contentView = MenuBarView().environmentObject(displaysViewModel)
         popover.contentViewController = NSHostingController(rootView: contentView)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        panelScreenID = popover.contentViewController?.view.window?.screen?.displayID
         
         // Ensure the app and popover window become active
         NSApp.activate(ignoringOtherApps: true)
         popover.contentViewController?.view.window?.makeKeyAndOrderFront(nil)
         popover.contentViewController?.view.window?.makeFirstResponder(popover.contentViewController?.view)
+    }
+
+    /// When the screen of the panel is turned off, the system moves the panel to the middle of another one.
+    @objc private func screensChanged() {
+        guard popover.isShown else { return }
+        guard NSScreen.screens.contains(where: { $0.displayID == panelScreenID }) else {
+            popover.close()
+            return
+        }
+        // The other displays may have been rearranged, which takes a moment.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            guard let self, self.popover.isShown, !self.isPanelBelowIcon else { return }
+            self.popover.close()
+        }
+    }
+    
+    private var isPanelBelowIcon: Bool {
+        guard let icon = statusItem.button?.window?.frame,
+              let panel = popover.contentViewController?.view.window?.frame else { return false }
+        return panel.minX <= icon.midX && icon.midX <= panel.maxX && abs(panel.maxY - icon.minY) < 30
     }
 
     deinit {
