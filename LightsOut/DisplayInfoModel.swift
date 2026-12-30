@@ -24,6 +24,8 @@ enum DisplayState {
 
 class DisplayInfo: ObservableObject, Identifiable, Hashable {
     let id: CGDirectDisplayID
+    /// Stored, because the system may not be able to tell once the display is disconnected.
+    let isBuiltIn: Bool
     @Published var name: String
     @Published var isPrimary: Bool
     @Published var state: DisplayState {
@@ -36,6 +38,7 @@ class DisplayInfo: ObservableObject, Identifiable, Hashable {
 
     init(id: CGDirectDisplayID, name: String, state: DisplayState, isPrimary: Bool) {
         self.id = id
+        self.isBuiltIn = CGDisplayIsBuiltin(id) == 1
         self.name = name
         self.state = state
         self.isPrimary = isPrimary

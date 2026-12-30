@@ -8,11 +8,14 @@ import SwiftUI
 @_silgen_name("CGSConfigureDisplayEnabled")
 func CGSConfigureDisplayEnabled(_ cid: CGDisplayConfigRef, _ display: UInt32, _ enabled: Bool) -> Int
 
-private let displayReconfigurationCallback: CGDisplayReconfigurationCallBack = { _, flags, userInfo in
+private let displayReconfigurationCallback: CGDisplayReconfigurationCallBack = { displayID, flags, userInfo in
     guard !flags.contains(.beginConfigurationFlag), let userInfo else { return }
     let viewModel = Unmanaged<DisplaysViewModel>.fromOpaque(userInfo).takeUnretainedValue()
     DispatchQueue.main.async { [weak viewModel] in
         viewModel?.scheduleRefresh()
+        if flags.contains(.removeFlag) {
+            viewModel?.displayWasRemoved(displayID)
+        }
     }
 }
 
@@ -21,6 +24,7 @@ class DisplaysViewModel: ObservableObject {
     private var gammaService = GammaUpdateService()
     private var arrengementCache = DisplayArrangementCacheService()
     private var pendingRefresh: DispatchWorkItem?
+    private var pendingBuiltInRestore: DispatchWorkItem?
     
     init() {
         fetchDisplays()
@@ -164,6 +168,48 @@ class DisplaysViewModel: ObservableObject {
         }
     }
     
+}
+
+// MARK: - Built-in display auto-restore
+
+extension DisplaysViewModel {
+    /// Turns the built-in display back on when the last other display is unplugged.
+    fileprivate func displayWasRemoved(_ displayID: CGDirectDisplayID) {
+        // Turning a display off in the app is reported as a removal too, but that is intentional.
+        if let display = displays.first(where: { $0.id == displayID }), display.state != .active { return }
+        
+        // Wait a little, a loose cable or a monitor changing its input may come back right away.
+        pendingBuiltInRestore?.cancel()
+        let restore = DispatchWorkItem { [weak self] in self?.restoreBuiltInDisplayIfNeeded() }
+        pendingBuiltInRestore = restore
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: restore)
+    }
+    
+    private func restoreBuiltInDisplayIfNeeded() {
+        guard let builtIn = displays.first(where: { $0.isBuiltIn && $0.state.isOff() }),
+              !isAnyPhysicalDisplayOn() else { return }
+        
+        do {
+            try turnOnDisplay(display: builtIn)
+        } catch {
+            print("Failed to restore the built-in display: \(error.msg)")
+        }
+    }
+    
+    private func isAnyPhysicalDisplayOn() -> Bool {
+        var displayCount: UInt32 = 0
+        CGGetActiveDisplayList(0, nil, &displayCount)
+        var activeDisplays = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
+        CGGetActiveDisplayList(displayCount, &activeDisplays, &displayCount)
+        
+        let off = Set(displays.filter { $0.state.isOff() }.map(\.id))
+        // Without any monitor macOS may create a placeholder display, which has no known vendor.
+        let unknownVendors: Set<UInt32> = [0, UInt32(kDisplayVendorIDUnknown), .max]
+        
+        return activeDisplays.prefix(Int(displayCount)).contains {
+            !off.contains($0) && !unknownVendors.contains(CGDisplayVendorNumber($0))
+        }
+    }
 }
 
 // MARK: - TurnOn logic
