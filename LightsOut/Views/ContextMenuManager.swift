@@ -9,8 +9,10 @@ import Sparkle
 class ContextMenuManager {
     private let updateController: SPUUpdater
     private weak var statusItem: NSStatusItem?
+    private let turnOnAllDisplays: () -> Void
 
-    init(updateController: SPUUpdater, statusItem: NSStatusItem) {
+    init(updateController: SPUUpdater, statusItem: NSStatusItem, turnOnAllDisplays: @escaping () -> Void) {
+        self.turnOnAllDisplays = turnOnAllDisplays
         self.updateController = updateController
         self.statusItem = statusItem
     }
@@ -19,6 +21,18 @@ class ContextMenuManager {
         guard let statusItem = statusItem else { return }
         
         let menu = NSMenu()
+
+        // Turn On All Displays, the shortcut itself is registered globally
+        let turnOnAllItem = NSMenuItem(
+            title: "Turn On All Displays",
+            action: #selector(turnOnAll),
+            keyEquivalent: "l"
+        )
+        turnOnAllItem.keyEquivalentModifierMask = [.control, .option, .command]
+        turnOnAllItem.target = self
+        menu.addItem(turnOnAllItem)
+
+        menu.addItem(NSMenuItem.separator())
 
         // Check for Updates
         let checkForUpdatesItem = NSMenuItem(
@@ -55,6 +69,10 @@ class ContextMenuManager {
         statusItem.menu = menu
         statusItem.button?.performClick(nil)
         statusItem.menu = nil
+    }
+
+    @objc private func turnOnAll() {
+        turnOnAllDisplays()
     }
 
     @objc private func toggleAutomaticUpdates() {
