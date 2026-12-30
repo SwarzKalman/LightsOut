@@ -26,15 +26,6 @@ struct StatusButton: View {
         (display.state == .active || display.state == .mirrored) && !viewModel.canTurnOff(display)
     }
     
-    private var helpText: String {
-        if isLocked { return "This is the last display that is on. Turn off \"Keep one display on\" to disable it." }
-        guard display.state.isOn else { return "" }
-        if viewModel.alwaysBlackOut { return "Click to black out" }
-        return viewModel.turnOffMethod(for: display) == .blackOut
-            ? "Click to black out, hold Shift to disconnect"
-            : "Click to disconnect, hold Shift to black out"
-    }
-    
     private var statusColor: Color {
         if isLocked { return .gray }
         switch display.state {
@@ -75,7 +66,7 @@ struct StatusButton: View {
                 .foregroundColor(.white)
             }
         }
-        .help(helpText)
+        .help(isLocked ? "This is the last display that is on. Turn off \"Keep one display on\" to disable it." : "")
         .onTapGesture {
             if display.state == .pending { return }
 
@@ -89,7 +80,7 @@ struct StatusButton: View {
             if display.state.isOff() {
                 try viewModel.turnOnDisplay(display: display)
             } else {
-                try viewModel.turnOff(display, viewModel.turnOffMethod(for: display, isShiftPressed: isShiftPressed))
+                try viewModel.turnOff(display, viewModel.turnOffMethod(isShiftPressed: isShiftPressed))
             }
         } catch let error {
             // Only a disconnected display can be gone for good without the system telling us.
