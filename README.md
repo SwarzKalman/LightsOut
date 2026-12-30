@@ -11,3 +11,20 @@
   <h4>Well they do say a picture is worth a thousand words, and in this case leaves little room for more storytelling:</h4>
   <img src="https://github.com/user-attachments/assets/29cd8438-68cd-449e-bbaa-12b2e6458c51" alt="Very cool screenshot" align="center"/>
 </div>
+
+<hr>
+
+## About this version
+
+This is a modified version of [LightsOut](https://github.com/AlonX2/LightsOut) by [AlonX2](https://github.com/AlonX2), who no longer maintains the original and encouraged forks. The changes are based on ideas from the community:
+
+| Change | Based on |
+|---|---|
+| "Keep one display on" protection | [#16](https://github.com/AlonX2/LightsOut/pull/16) by [@PellegrinoPiccolo](https://github.com/PellegrinoPiccolo) |
+| The built-in display turns back on when the last external monitor is unplugged | [#18](https://github.com/AlonX2/LightsOut/pull/18) by [@Drall15](https://github.com/Drall15) |
+| Automatic refresh of the display list | [#19](https://github.com/AlonX2/LightsOut/pull/19) by [@seapancakes1](https://github.com/seapancakes1) |
+| Disconnected displays are remembered after a force quit | [#20](https://github.com/AlonX2/LightsOut/pull/20) by [@de4me](https://github.com/de4me) |
+
+## License
+
+[MIT](LICENSE), Copyright (c) 2024 AlonX2. The licenses of the bundled libraries (Sparkle and LaunchAtLogin) are in [Licenses.txt](LightsOut/Licenses.txt), which is also included in the app.
