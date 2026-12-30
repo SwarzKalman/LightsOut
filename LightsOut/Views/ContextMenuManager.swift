@@ -77,9 +77,20 @@ class ContextMenuManager {
             keyEquivalent: "q"
         ))
 
-        statusItem.menu = menu
-        statusItem.button?.performClick(nil)
-        statusItem.menu = nil
+        // Every screen has its own copy of the icon, but the button only knows about one of them.
+        // Open the menu where the click was instead of relative to the button.
+        statusItem.button?.highlight(true)
+        menu.popUp(positioning: nil, at: menuPosition(), in: nil)
+        statusItem.button?.highlight(false)
+    }
+
+    /// Right below the menu bar of the clicked screen, in screen coordinates.
+    private func menuPosition() -> NSPoint {
+        let mouse = NSEvent.mouseLocation
+        guard let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) else { return mouse }
+        // With an automatically hidden menu bar the visible frame reaches the top of the screen.
+        let menuBarBottom = min(screen.visibleFrame.maxY, screen.frame.maxY - NSStatusBar.system.thickness)
+        return NSPoint(x: mouse.x, y: menuBarBottom)
     }
 
     @objc private func turnOnAll() {
