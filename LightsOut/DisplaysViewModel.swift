@@ -54,6 +54,7 @@ class DisplaysViewModel: ObservableObject {
     /// How the built-in display was off before it was turned on automatically, nil if it was not.
     private var builtInStateBeforeRestore: DisplayState?
     private var lastWake: Date?
+    private var pendingWakeTurnOn: DispatchWorkItem?
     private var sleepObservers: Set<AnyCancellable> = []
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "LightsOut", category: "displays")
     private var disconnectedDisplaysStore = DisconnectedDisplaysStore()
@@ -433,8 +434,10 @@ extension DisplaysViewModel {
 // MARK: - Sleep
 
 extension DisplaysViewModel {
-    /// After waking up, an external monitor can stay black while macOS reports it as on. So the built-in
-    /// display is turned on before the sleep, and is not turned off automatically right after waking up.
+    /// With the built-in display off, macOS may not draw the desktop on the external monitor after the screens
+    /// wake up, although it reports the monitor as on. Turning the built-in display on makes it draw again.
+    /// So that happens before the Mac goes to sleep, or after waking up if only the screens were sleeping,
+    /// and the display is not turned off automatically right after waking up.
     private func observeSleep() {
         let workspace = NSWorkspace.shared.notificationCenter
         // Must run before the notification returns, because the system goes to sleep after that.
@@ -443,14 +446,25 @@ extension DisplaysViewModel {
             .store(in: &sleepObservers)
         workspace.publisher(for: NSWorkspace.didWakeNotification)
             .sink { [weak self] _ in
-                self?.lastWake = Date()
                 // In case it was not possible before the sleep.
-                self?.turnOnBuiltInDisplay(reason: "woke up")
+                self?.turnOnBuiltInDisplayAfterWake()
             }
             .store(in: &sleepObservers)
         workspace.publisher(for: NSWorkspace.screensDidWakeNotification)
-            .sink { [weak self] _ in self?.lastWake = Date() }
+            .sink { [weak self] _ in self?.turnOnBuiltInDisplayAfterWake() }
             .store(in: &sleepObservers)
+        workspace.publisher(for: NSWorkspace.screensDidSleepNotification)
+            .sink { [weak self] _ in self?.pendingWakeTurnOn?.cancel() }
+            .store(in: &sleepObservers)
+    }
+    
+    private func turnOnBuiltInDisplayAfterWake() {
+        lastWake = Date()
+        // Changing the displays while they are still waking up may not help.
+        pendingWakeTurnOn?.cancel()
+        let turnOn = DispatchWorkItem { [weak self] in self?.turnOnBuiltInDisplay(reason: "screens woke up") }
+        pendingWakeTurnOn = turnOn
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: turnOn)
     }
     
     private func turnOnBuiltInDisplay(reason: String) {
