@@ -82,6 +82,13 @@ struct ContentView: View {
                 iconWhenOn: "laptopcomputer.slash",
                 isOn: $viewModel.turnOffBuiltInOnReconnect
             )
+            SettingToggle(
+                title: "Always use mirroring",
+                subtitle: "Mirror-based disable without Shift",
+                icon: "rectangle.on.rectangle",
+                iconWhenOn: "rectangle.fill.on.rectangle.fill",
+                isOn: $viewModel.alwaysUseMirroring
+            )
 
             // Footer Section
             FooterText(isShiftPressed: $isShiftPressed)
@@ -93,27 +100,30 @@ struct ContentView: View {
 }
 
 struct FooterText: View {
+    @EnvironmentObject var viewModel: DisplaysViewModel
     @Binding var isShiftPressed: Bool
     @State private var eventMonitor: Any?
     @Environment(\.openURL) private var openURL
 
     var body: some View {
         HStack(spacing: 4) {
-            Text("Hold")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(Color.gray)
+            if !viewModel.alwaysUseMirroring {
+                Text("Hold")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(Color.gray)
 
-            Text("Shift")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundColor(.primary)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(isShiftPressed ? Color("AppBlue") : Color.clear)
-                )
+                Text("Shift")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundColor(.primary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(isShiftPressed ? Color("AppBlue") : Color.clear)
+                    )
+            }
 
-            Text("to use a mirror-based disable ")
+            Text(viewModel.alwaysUseMirroring ? "Using a mirror-based disable " : "to use a mirror-based disable ")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(Color.gray)
 

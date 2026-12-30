@@ -26,6 +26,7 @@ private let displayReconfigurationCallback: CGDisplayReconfigurationCallBack = {
 class DisplaysViewModel: ObservableObject {
     private static let keepOneDisplayOnKey = "KeepOneDisplayOn"
     private static let turnOffBuiltInOnReconnectKey = "TurnOffBuiltInOnReconnect"
+    private static let alwaysUseMirroringKey = "AlwaysUseMirroring"
 
     @Published var displays: [DisplayInfo] = [] {
         didSet { observeDisplayStates() }
@@ -38,6 +39,10 @@ class DisplaysViewModel: ObservableObject {
     /// once an external monitor is back.
     @Published var turnOffBuiltInOnReconnect: Bool = UserDefaults.standard.object(forKey: turnOffBuiltInOnReconnectKey) as? Bool ?? true {
         didSet { UserDefaults.standard.set(turnOffBuiltInOnReconnect, forKey: Self.turnOffBuiltInOnReconnectKey) }
+    }
+    /// When enabled, displays are turned off by mirroring even without holding Shift.
+    @Published var alwaysUseMirroring: Bool = UserDefaults.standard.bool(forKey: alwaysUseMirroringKey) {
+        didSet { UserDefaults.standard.set(alwaysUseMirroring, forKey: Self.alwaysUseMirroringKey) }
     }
     private var displayStatesObserver: AnyCancellable?
     private var gammaService = GammaUpdateService()
