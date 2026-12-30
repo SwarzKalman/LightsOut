@@ -30,7 +30,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Set up the status item
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = statusItem.button {
-            button.image = NSImage(named: "MenubarIcon")
+            button.image = NSImage(named: "menubarIcon")
             button.action = #selector(handleClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
