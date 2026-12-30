@@ -26,7 +26,7 @@ This is a modified version of [LightsOut](https://github.com/AlonX2/LightsOut) b
 - **Emergency shortcut:** ⌃⌥⌘L turns on all displays.
 - **Keep one display on:** the last display that is on cannot be turned off. Optional, on by default.
 - **Built-in display comes back:** it turns on by itself when you unplug the last external monitor.
-- **Built-in display on after sleep:** it turns on when the Mac or the screens sleep or wake up, and stays on until you turn it off. Otherwise an external monitor may stay black after waking up.
+- **Built-in display on after sleep:** it turns on when the Mac or the screens go to sleep, and stays on until you turn it off. Otherwise an external monitor may stay black after waking up.
 - **Disconnected displays are remembered:** you can turn them back on even after a crash or force quit.
 
 **More convenient**

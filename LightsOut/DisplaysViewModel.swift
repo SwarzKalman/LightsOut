@@ -54,7 +54,8 @@ class DisplaysViewModel: ObservableObject {
     /// How the built-in display was off before it was turned on automatically, nil if it was not.
     private var builtInStateBeforeRestore: DisplayState?
     private var lastWake: Date?
-    private var pendingWakeTurnOn: DispatchWorkItem?
+    private var pendingWakeRecovery: DispatchWorkItem?
+    private var builtInTurnedOnForSleep = false
     private var sleepObservers: Set<AnyCancellable> = []
     private let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "LightsOut", category: "displays")
     private var disconnectedDisplaysStore = DisconnectedDisplaysStore()
@@ -435,47 +436,93 @@ extension DisplaysViewModel {
 
 extension DisplaysViewModel {
     /// With the built-in display off, macOS may not draw the desktop on the external monitor after the screens
-    /// wake up, although it reports the monitor as on. Turning the built-in display on makes it draw again.
-    /// So that happens before the Mac goes to sleep, or after waking up if only the screens were sleeping,
-    /// and the display is not turned off automatically right after waking up.
+    /// wake up. But changing the displays right after waking up can leave monitors behind a dock without a signal.
+    /// So the built-in display is turned on while the screens are going to sleep, and nothing is changed after
+    /// waking up unless that failed.
     private func observeSleep() {
         let workspace = NSWorkspace.shared.notificationCenter
+        workspace.publisher(for: NSWorkspace.screensDidSleepNotification)
+            .sink { [weak self] _ in self?.prepareForSleep(reason: "screens went to sleep") }
+            .store(in: &sleepObservers)
         // Must run before the notification returns, because the system goes to sleep after that.
         workspace.publisher(for: NSWorkspace.willSleepNotification)
-            .sink { [weak self] _ in self?.turnOnBuiltInDisplay(reason: "going to sleep") }
+            .sink { [weak self] _ in self?.prepareForSleep(reason: "going to sleep") }
             .store(in: &sleepObservers)
         workspace.publisher(for: NSWorkspace.didWakeNotification)
-            .sink { [weak self] _ in
-                // In case it was not possible before the sleep.
-                self?.turnOnBuiltInDisplayAfterWake()
-            }
+            .sink { [weak self] _ in self?.recoverAfterWake() }
             .store(in: &sleepObservers)
         workspace.publisher(for: NSWorkspace.screensDidWakeNotification)
-            .sink { [weak self] _ in self?.turnOnBuiltInDisplayAfterWake() }
-            .store(in: &sleepObservers)
-        workspace.publisher(for: NSWorkspace.screensDidSleepNotification)
-            .sink { [weak self] _ in self?.pendingWakeTurnOn?.cancel() }
+            .sink { [weak self] _ in self?.recoverAfterWake() }
             .store(in: &sleepObservers)
     }
     
-    private func turnOnBuiltInDisplayAfterWake() {
-        lastWake = Date()
-        // Changing the displays while they are still waking up may not help.
-        pendingWakeTurnOn?.cancel()
-        let turnOn = DispatchWorkItem { [weak self] in self?.turnOnBuiltInDisplay(reason: "screens woke up") }
-        pendingWakeTurnOn = turnOn
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: turnOn)
-    }
-    
-    private func turnOnBuiltInDisplay(reason: String) {
+    private func prepareForSleep(reason: String) {
+        pendingWakeRecovery?.cancel()
         pendingBuiltInTurnOff?.cancel()
-        guard let builtIn = displays.first(where: { $0.isBuiltIn && $0.state.isOff() }) else { return }
+        if turnOnBuiltInDisplay(reason: reason) { builtInTurnedOnForSleep = true }
+    }
+    
+    private func recoverAfterWake() {
+        lastWake = Date()
+        pendingWakeRecovery?.cancel()
+        let recovery = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            var changed = self.turnOnBuiltInDisplay(reason: "it was still off after waking up")
+            if self.builtInTurnedOnForSleep, let builtIn = self.displays.first(where: \.isBuiltIn), CGDisplayIsActive(builtIn.id) != 1 {
+                // The change made while the screens were asleep had no effect. With a closed lid this does nothing.
+                try? self.reconnectDisplay(display: builtIn)
+                changed = CGDisplayIsActive(builtIn.id) == 1
+            }
+            self.builtInTurnedOnForSleep = false
+            self.log.notice("Woke up, displays changed: \(changed, privacy: .public)")
+            if changed { self.scheduleExternalDisplayRestart() }
+        }
+        pendingWakeRecovery = recovery
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: recovery)
+    }
+    
+    /// Gets back the signal of external monitors after the displays had to be changed right after waking up.
+    private func scheduleExternalDisplayRestart() {
+        let restart = DispatchWorkItem { [weak self] in
+            guard let self, let builtIn = self.displays.first(where: \.isBuiltIn),
+                  builtIn.state == .active, CGDisplayIsActive(builtIn.id) == 1 else { return }
+            for display in self.displays where !display.isBuiltIn && display.state == .active {
+                self.restartDisplay(display)
+            }
+        }
+        pendingWakeRecovery = restart
+        // A dock needs some time to settle after waking up.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 15, execute: restart)
+    }
+    
+    private func restartDisplay(_ display: DisplayInfo) {
+        log.notice("Restarting display \(display.id, privacy: .public)")
+        do {
+            try disconnectDisplay(display: display)
+        } catch {
+            log.error("Failed to restart a display: \(error.msg, privacy: .public)")
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
+            do throws(DisplayError) {
+                try self?.turnOnDisplay(display: display)
+            } catch {
+                self?.log.error("Failed to turn a display on again: \(error.msg, privacy: .public)")
+            }
+        }
+    }
+    
+    /// Returns whether the display was off and could be turned on.
+    private func turnOnBuiltInDisplay(reason: String) -> Bool {
+        guard let builtIn = displays.first(where: { $0.isBuiltIn && $0.state.isOff() }) else { return false }
         
         do {
             try turnOnDisplay(display: builtIn)
             log.notice("Turned on the built-in display: \(reason, privacy: .public)")
+            return true
         } catch {
             log.error("Failed to turn on the built-in display (\(reason, privacy: .public)): \(error.msg, privacy: .public)")
+            return false
         }
     }
     
