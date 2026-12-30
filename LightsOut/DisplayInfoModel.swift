@@ -3,8 +3,11 @@
 //  BlackoutTest
 
 
-import SwiftUI
 import CoreGraphics
+import os
+import SwiftUI
+
+let displaysLog = Logger(subsystem: Bundle.main.bundleIdentifier ?? "LightsOut", category: "displays")
 
 enum DisplayState {
     /// Mirrored to keep windows away, and made completely dark.
@@ -12,6 +15,7 @@ enum DisplayState {
     /// On, and showing the picture of another display.
     case mirrored
     case disconnected
+    /// Being blacked out.
     case pending
     case active
     
@@ -23,6 +27,8 @@ enum DisplayState {
             return false
         }
     }
+    
+    var isOn: Bool { self == .active || self == .mirrored }
 }
 
 class DisplayInfo: ObservableObject, Identifiable, Hashable {
@@ -33,15 +39,14 @@ class DisplayInfo: ObservableObject, Identifiable, Hashable {
     @Published var isPrimary: Bool
     @Published var state: DisplayState {
         didSet {
-            print("Display '\(name)' changed state to '\(state)'")
+            guard state != oldValue else { return }
+            displaysLog.notice("Display \(self.id, privacy: .public): \(String(describing: oldValue), privacy: .public) -> \(String(describing: self.state), privacy: .public)")
         }
     }
-    var mirroredTo: [DisplayInfo] = []
-    weak var mirrorSource: DisplayInfo?
 
-    init(id: CGDirectDisplayID, name: String, state: DisplayState, isPrimary: Bool, isBuiltIn: Bool? = nil) {
+    init(id: CGDirectDisplayID, name: String, state: DisplayState, isPrimary: Bool, isBuiltIn: Bool) {
         self.id = id
-        self.isBuiltIn = isBuiltIn ?? (CGDisplayIsBuiltin(id) == 1)
+        self.isBuiltIn = isBuiltIn
         self.name = name
         self.state = state
         self.isPrimary = isPrimary
