@@ -1,10 +1,11 @@
 <div align="center">
-<a href="https://github.com/AlonX2/LightsOut/releases/"><img src="https://github.com/user-attachments/assets/2007db73-5485-4296-9205-e9626ff3ac81" width="128" height="165" alt="LightsOut" align="center"/></a>
+<a href="https://github.com/SwarzKalman/LightsOut/releases/"><img src="https://github.com/user-attachments/assets/2007db73-5485-4296-9205-e9626ff3ac81" width="128" height="165" alt="LightsOut" align="center"/></a>
 
 <h2>LightsOut</h2>
 <p><b>Forever free</b> menubar utility to disable any monitor with a simple button press - No more cable fidgeting or using bloated apps!</p>
-<a href="https://github.com/AlonX2/LightsOut/releases/download/v1.1.0/LightsOut.dmg"><img src="https://user-images.githubusercontent.com/37590873/219133640-8b7a0179-20a7-4e02-8887-fbbd2eaad64b.png" width="180" alt="Download for macOS"/></a><br/>
-<b>The <a href="https://github.com/AlonX2/LightsOut/releases/">latest app version</a> requires macOS Ventura, Sonoma or Sequoia.</b>
+<a href="https://github.com/SwarzKalman/LightsOut/releases/download/v1.2.0/LightsOut.dmg"><img src="https://user-images.githubusercontent.com/37590873/219133640-8b7a0179-20a7-4e02-8887-fbbd2eaad64b.png" width="180" alt="Download for macOS"/></a><br/>
+<b>The <a href="https://github.com/SwarzKalman/LightsOut/releases/">latest app version</a> (1.2.0) requires macOS 13.5 or later.</b><br/>
+LightsOut lives in the menu bar: click its icon there, or open the app again to show the panel.
 </div>
 <hr>
 <div align="center">
