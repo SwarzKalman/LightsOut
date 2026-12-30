@@ -4,6 +4,7 @@
 //
 
 import AppKit
+import LaunchAtLogin
 import Sparkle
 
 class ContextMenuManager {
@@ -33,6 +34,16 @@ class ContextMenuManager {
         menu.addItem(turnOnAllItem)
 
         menu.addItem(NSMenuItem.separator())
+
+        // Launch at Login
+        let launchAtLoginItem = NSMenuItem(
+            title: "Launch at Login",
+            action: #selector(toggleLaunchAtLogin),
+            keyEquivalent: ""
+        )
+        launchAtLoginItem.state = LaunchAtLogin.isEnabled ? .on : .off
+        launchAtLoginItem.target = self
+        menu.addItem(launchAtLoginItem)
 
         // Check for Updates
         let checkForUpdatesItem = NSMenuItem(
@@ -73,6 +84,10 @@ class ContextMenuManager {
 
     @objc private func turnOnAll() {
         turnOnAllDisplays()
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        LaunchAtLogin.isEnabled.toggle()
     }
 
     @objc private func toggleAutomaticUpdates() {
