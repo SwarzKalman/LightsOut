@@ -71,7 +71,7 @@ struct StatusButton: View {
             // Check if the Shift key is pressed
             let shiftPressed = NSEvent.modifierFlags.contains(.shift)
 
-            if shiftPressed {
+            if shiftPressed || viewModel.alwaysUseMirroring {
                 handleShiftTap()
             } else {
                 handleTap()
