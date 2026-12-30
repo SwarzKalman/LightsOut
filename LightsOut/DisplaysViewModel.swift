@@ -85,31 +85,38 @@ class DisplaysViewModel: ObservableObject {
         // Known displays keep their object, so their mirroring links and pending changes survive a refresh.
         let knownDisplays = Dictionary(displays.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         
-        var new_displays = Set(activeDisplays.prefix(Int(displayCount)).map { displayID in
-            var displayName = "Display \(displayID)"
-            if let screen = NSScreen.screens.first(where: { $0.displayID == displayID }) {
-                displayName = screen.localizedName
-            }
+        // A display showing the picture of another one is online, but not active.
+        var onlineCount: UInt32 = 0
+        CGGetOnlineDisplayList(0, nil, &onlineCount)
+        var onlineDisplays = [CGDirectDisplayID](repeating: 0, count: Int(onlineCount))
+        CGGetOnlineDisplayList(onlineCount, &onlineDisplays, &onlineCount)
+        let mirroredIDs = Set(onlineDisplays.prefix(Int(onlineCount)).filter { CGDisplayMirrorsDisplay($0) != kCGNullDirectDisplay })
+        let displayIDs = Set(activeDisplays.prefix(Int(displayCount))).union(mirroredIDs)
+        
+        var new_displays = Set(displayIDs.map { displayID in
+            let screenName = NSScreen.screens.first(where: { $0.displayID == displayID })?.localizedName
+            let state: DisplayState = mirroredIDs.contains(displayID) ? .mirrored : .active
             if let known = knownDisplays[displayID] {
-                known.name = displayName
+                // Mirrored displays have no screen, so keep the name they had before.
+                known.name = screenName ?? known.name
                 known.isPrimary = displayID == primaryDisplayID
-                // A disconnected display that is listed as active was brought back outside of the app.
-                if known.state == .disconnected {
-                    known.state = .active
+                // Follow changes made outside of the app, but a blacked out display is mirrored by the app.
+                if known.state != .blackedOut && known.state != .pending && known.state != state {
+                    known.state = state
                 }
                 return known
             }
             return DisplayInfo(
                 id: displayID,
-                name: displayName,
-                state: .active,
+                name: screenName ?? "Display \(displayID)",
+                state: state,
                 isPrimary: displayID == primaryDisplayID
             )
         })
         
         // Ensuring the off/pending displays are not "deleted" - manually adding them to the new list.
         for display in displays {
-            // Unlike disconnected ones, mirrored displays stay online until they are unplugged.
+            // Unlike disconnected ones, blacked out displays stay online until they are unplugged.
             let isUnplugged = display.state == .blackedOut && CGDisplayIsOnline(display.id) != 1
             if (display.state.isOff() && !isUnplugged) || display.state == .pending {
                 display.isPrimary = false
@@ -143,6 +150,7 @@ class DisplaysViewModel: ObservableObject {
             return
         }
         
+        try releaseMirroring(of: display)
         if display.isBuiltIn { builtInStateBeforeRestore = nil }
         display.state = .pending
         var cid: CGDisplayConfigRef?
@@ -179,12 +187,16 @@ class DisplaysViewModel: ObservableObject {
             return
         }
         
+        try releaseMirroring(of: display)
         if display.isBuiltIn { builtInStateBeforeRestore = nil }
         display.state = .pending
         
         
         do {
-            try mirrorDisplay(display)
+            guard let alternateDisplay = selectAlternateDisplay(excluding: display.id) else {
+                throw DisplayError(msg: "No suitable alternate display found for mirroring.")
+            }
+            try mirrorDisplay(display, to: alternateDisplay)
             gammaService.setZeroGamma(for: display)
         } catch {
             display.state = .active
@@ -218,7 +230,11 @@ class DisplaysViewModel: ObservableObject {
         var failed: [DisplayInfo] = []
         for display in displays {
             do {
-                try turnOnDisplay(display: display)
+                if display.state == .mirrored {
+                    try stopMirroring(display)
+                } else {
+                    try turnOnDisplay(display: display)
+                }
             } catch {
                 print(error.msg)
                 failed.append(display)
@@ -229,9 +245,9 @@ class DisplaysViewModel: ObservableObject {
         return failed
     }
     
-    /// Displays mirroring `display` lose their source when it goes off, so they are turned on again.
+    /// Displays blacked out by mirroring `display` lose their source when it goes off, so they are turned on again.
     func unRegisterMirrors(display: DisplayInfo) {
-        for mirror in display.mirroredTo {
+        for mirror in display.mirroredTo where mirror.state == .blackedOut || mirror.state == .pending {
             gammaService.restoreGamma(for: mirror)
             if CGDisplayIsInMirrorSet(mirror.id) == 1 {
                 do {
@@ -263,7 +279,10 @@ extension DisplaysViewModel {
         var activeDisplays = [CGDirectDisplayID](repeating: 0, count: Int(displayCount))
         CGGetActiveDisplayList(displayCount, &activeDisplays, &displayCount)
         
-        // A mirror-disabled display can still be reported by the system, although it is black.
+        // Turning off the source ends the mirroring, so a mirrored display stays on by itself.
+        if displays.contains(where: { $0 != display && $0.state == .mirrored && CGDisplayIsOnline($0.id) == 1 }) { return true }
+        
+        // A blacked out display can still be reported by the system, although it is black.
         let notOn = Set(displays.filter { $0.state != .active }.map(\.id))
         
         return activeDisplays.prefix(Int(displayCount)).contains { $0 != display.id && !notOn.contains($0) }
@@ -278,13 +297,60 @@ extension DisplaysViewModel {
     }
 }
 
+// MARK: - Showing the picture of another display
+
+extension DisplaysViewModel {
+    /// The display whose picture `display` can show: the built-in one if it is on, the primary one otherwise.
+    func mirroringSource(for display: DisplayInfo) -> DisplayInfo? {
+        guard !display.isBuiltIn else { return nil }
+        let candidates = displays.filter { $0 != display && $0.state == .active }
+        return candidates.first(where: \.isBuiltIn) ?? candidates.first(where: \.isPrimary)
+    }
+    
+    func startMirroring(_ display: DisplayInfo) throws(DisplayError) {
+        guard display.state == .active, let source = mirroringSource(for: display) else { return }
+        
+        try releaseMirroring(of: display)
+        do {
+            try mirrorDisplay(display, to: source)
+        } catch {
+            throw DisplayError(msg: "Failed to show '\(source.name)' on '\(display.name)'.")
+        }
+        display.state = .mirrored
+    }
+    
+    func stopMirroring(_ display: DisplayInfo) throws(DisplayError) {
+        guard display.state == .mirrored else { return }
+        
+        try releaseMirroring(of: display)
+        do {
+            try arrengementCache.restore()
+        } catch {
+            print("Failed to restore the display arrangement: \(error)")
+        }
+    }
+    
+    /// Ends the mirroring `display` takes part in, no matter if it shows another display or is shown on others.
+    private func releaseMirroring(of display: DisplayInfo) throws(DisplayError) {
+        for mirror in displays where mirror.state == .mirrored {
+            guard mirror == display || CGDisplayMirrorsDisplay(mirror.id) == display.id else { continue }
+            do {
+                try unmirrorDisplay(mirror)
+            } catch {
+                throw DisplayError(msg: "Failed to stop mirroring on '\(mirror.name)'.")
+            }
+            mirror.state = .active
+        }
+    }
+}
+
 // MARK: - Built-in display auto-restore
 
 extension DisplaysViewModel {
     /// Turns the built-in display back on when the last other display is unplugged.
     fileprivate func displayWasRemoved(_ displayID: CGDirectDisplayID) {
         // Turning a display off in the app is reported as a removal too, but that is intentional.
-        if let display = displays.first(where: { $0.id == displayID }), display.state != .active { return }
+        if let display = displays.first(where: { $0.id == displayID }), display.state.isOff() || display.state == .pending { return }
         
         // Wait a little, a loose cable or a monitor changing its input may come back right away.
         pendingBuiltInRestore?.cancel()
@@ -409,12 +475,8 @@ extension DisplaysViewModel {
 // MARK: - Mirroring Extention
 
 extension DisplaysViewModel {
-    fileprivate func mirrorDisplay(_ display: DisplayInfo) throws {
+    fileprivate func mirrorDisplay(_ display: DisplayInfo, to alternateDisplay: DisplayInfo) throws {
         let targetDisplayID = display.id
-        
-        guard let alternateDisplay = selectAlternateDisplay(excluding: targetDisplayID) else {
-            throw DisplayError(msg: "No suitable alternate display found for mirroring.")
-        }
         
         var configRef: CGDisplayConfigRef?
         let beginConfigError = CGBeginDisplayConfiguration(&configRef)

@@ -9,6 +9,8 @@ import CoreGraphics
 enum DisplayState {
     /// Mirrored to keep windows away, and made completely dark.
     case blackedOut
+    /// On, and showing the picture of another display.
+    case mirrored
     case disconnected
     case pending
     case active

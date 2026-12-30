@@ -30,6 +30,7 @@ This is a modified version of [LightsOut](https://github.com/AlonX2/LightsOut) b
 
 **More convenient**
 - **Built-in off on reconnect:** if unplugging turned the built-in display on, it goes off again when a monitor is connected. Optional, on by default.
+- **Mirror to a display:** the icon next to an external display shows the picture of the built-in display on it. It ends when you quit the app.
 - **Always black out:** darken displays instead of disconnecting them, without holding Shift. Optional, off by default. (Blacking out was called mirror-based disable in the original.)
 - **Automatic refresh:** the list follows when you plug or unplug a monitor.
 - **Launch at Login** can be changed any time in the right-click menu.

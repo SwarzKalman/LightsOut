@@ -38,9 +38,10 @@ struct DisplayControlView: View {
             HStack {
                 DisplayDetails(display: display)
                 Spacer()
-                StatusButton(
-                    display: display
-                )
+                HStack(spacing: 8) {
+                    MirrorButton(display: display)
+                    StatusButton(display: display)
+                }
                 .withErrorHandling()
             }
         }
