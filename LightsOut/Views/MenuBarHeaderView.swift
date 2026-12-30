@@ -48,6 +48,7 @@ struct MenuBarHeader: View {
     @State private var randomText: String = texts.randomElement()!
     @EnvironmentObject var viewModel: DisplaysViewModel
     @State private var showResetPopup: Bool = false
+    @State private var resetMessage: String = ""
 
     var body: some View {
         HStack(alignment: .top) {
@@ -88,7 +89,10 @@ struct MenuBarHeader: View {
                         .font(.system(size: 16, weight: .medium))
                         .foregroundColor(Color("AppRed"))
                         .onTapGesture {
-                            viewModel.resetAllDisplays()
+                            let failed = viewModel.resetAllDisplays()
+                            resetMessage = failed.isEmpty
+                                ? "All displays restored to an active state!"
+                                : "Could not turn on: \(failed.map(\.name).joined(separator: ", "))"
                             showResetPopup = true
                         }
                 }
@@ -101,7 +105,7 @@ struct MenuBarHeader: View {
                 if showResetPopup {
                     VStack {
                         Spacer()
-                        Text("All displays restored to an active state!")
+                        Text(resetMessage)
                             .font(.system(size: 12, weight: .medium, design: .rounded))
                             .foregroundColor(.white)
                             .padding(8)

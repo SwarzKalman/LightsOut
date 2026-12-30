@@ -203,24 +203,43 @@ class DisplaysViewModel: ObservableObject {
         switch display.state {
         case .disconnected:
             try reconnectDisplay(display: display)
-        case .mirrored:
+        // Pending means the display is being mirrored and dimmed, which enabling it stops.
+        case .mirrored, .pending:
             try enableDisplay(display: display)
         default:
             break
         }
     }
     
-    func resetAllDisplays() {
+    /// Turns on every display and returns the ones that could not be turned on.
+    @discardableResult
+    func resetAllDisplays() -> [DisplayInfo] {
         builtInStateBeforeRestore = nil
+        var failed: [DisplayInfo] = []
         for display in displays {
-            try? turnOnDisplay(display: display)
+            do {
+                try turnOnDisplay(display: display)
+            } catch {
+                print(error.msg)
+                failed.append(display)
+            }
         }
         CGDisplayRestoreColorSyncSettings()
         CGRestorePermanentDisplayConfiguration()
+        return failed
     }
     
+    /// Displays mirroring `display` lose their source when it goes off, so they are turned on again.
     func unRegisterMirrors(display: DisplayInfo) {
         for mirror in display.mirroredTo {
+            gammaService.restoreGamma(for: mirror)
+            if CGDisplayIsInMirrorSet(mirror.id) == 1 {
+                do {
+                    try unmirrorDisplay(mirror)
+                } catch {
+                    print("Failed to unmirror '\(mirror.name)': \(error)")
+                }
+            }
             mirror.state = .active
             mirror.mirrorSource = nil
         }
