@@ -91,7 +91,12 @@ struct ContentView: View {
             )
 
             // Footer Section
-            FooterText(isShiftPressed: $isShiftPressed)
+            VStack(spacing: 0) {
+                Text("Screens black? ⌃⌥⌘L turns on all displays")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.gray)
+                FooterText(isShiftPressed: $isShiftPressed)
+            }
         }
         .padding(.horizontal, 6)
         .padding(.vertical, 6)
