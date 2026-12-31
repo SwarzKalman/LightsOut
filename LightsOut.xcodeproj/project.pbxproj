@@ -27,6 +27,8 @@
 		F9C24CC42CF67885004094EC /* Exceptions for "LightsOut" folder in "LightsOutTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				CommandLine/CommandSocket.swift,
+				CommandLine/DisplayCommand.swift,
 				DisplayInfoModel.swift,
 				DisplaysViewModel.swift,
 				Errors/ConfigurationError.swift,

@@ -160,6 +160,22 @@ final class RememberTests: DisplayTestCase {
         assertPictureOnly(on: builtInID, externalID)
     }
     
+    func testEmergencyShortcutCancelsItForMonitorsThatAreConnectedLater() throws {
+        startMac(externals: 2)
+        try disconnect(second)
+        quit()
+        // Ignored after a restart of the Mac.
+        defaults.set(nil, forKey: "DisconnectedDisplays")
+        mac.unplug(secondID)
+        startApp()
+        time.pass(5)
+        app.resetAllDisplays()
+        time.pass(10)
+        mac.plug(secondID)
+        time.pass(60)
+        assertPictureOnly(on: builtInID, externalID, secondID)
+    }
+    
     func testTurningTheSettingOffForgetsEverything() throws {
         try disconnect(builtIn)
         quit()
