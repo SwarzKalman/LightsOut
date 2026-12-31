@@ -8,7 +8,7 @@
             <sparkle:version>1.2.2</sparkle:version>
             <sparkle:shortVersionString>1.2.2</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>13.5</sparkle:minimumSystemVersion>
-            <enclosure url="https://github.com/SwarzKalman/LightsOut/releases/download/v1.2.2/LightsOutPlus.dmg" type="application/octet-stream" sparkle:edSignature="xTfR9UZM4paJiqRZL1Bc7beJQTjYGUjDjOrgF2rRKszw9HwSaVRQMBjhjeQpCKJIcoql+z3wRkUHyS1BV5fDCA==" length="2223685"/>
+            <enclosure url="https://github.com/SwarzKalman/LightsOut/releases/download/v1.2.2/LightsOutPlus.dmg" type="application/octet-stream" sparkle:edSignature="qSM6J4dHA/f5S/jFl/SZKB7asTFC/nlW2Slu7JPcyVodlAHP+/w9S7ypfXUDvq6blTKAdITpCh6xsSDLmR51Aw==" length="2223599"/>
         </item>
     </channel>
 </rss>
