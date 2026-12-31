@@ -22,6 +22,13 @@ struct SystemDisplay: Equatable {
     let origin: CGPoint
 }
 
+/// A display that is connected to the Mac, but turned off.
+struct OfflineDisplay: Equatable {
+    let id: CGDirectDisplayID
+    let name: String?
+    let isBuiltIn: Bool
+}
+
 enum DisplayEvent: Equatable {
     case changed
     case added(CGDirectDisplayID)
@@ -43,6 +50,8 @@ protocol DisplaySystem: AnyObject {
     var isScreenLocked: Bool { get }
     
     func onlineDisplays() -> [SystemDisplay]
+    /// Nil if this Mac cannot tell. A built-in display behind a closed lid is not included.
+    func offlineDisplays() -> [OfflineDisplay]?
     
     func setEnabled(_ enabled: Bool, for id: CGDirectDisplayID) throws
     /// Nil ends the mirroring, which fails if the display is not mirrored.

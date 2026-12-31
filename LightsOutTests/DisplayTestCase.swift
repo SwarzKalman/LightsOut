@@ -86,7 +86,9 @@ class DisplayTestCase: XCTestCase {
     }
     
     /// The most important rule: the app shows what the user sees.
-    func assertHonest(_ context: String = "", file: StaticString = #filePath, line: UInt = #line) {
+    /// - Parameter mayMissOfflineDisplays: macOS does not tell when a display that is off is connected,
+    ///   so it may be missing until the panel is opened.
+    func assertHonest(_ context: String = "", mayMissOfflineDisplays: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
         for monitor in mac.monitors.values.sorted(by: { $0.id < $1.id }) {
             let seen: DisplayState? = !monitor.isPlugged ? nil
                 : !monitor.isEnabled ? .disconnected
@@ -96,6 +98,7 @@ class DisplayTestCase: XCTestCase {
             if monitor.isOnline && seen == nil {
                 XCTFail("\(monitor.name) is dark on its own. \(context)", file: file, line: line)
             } else if monitor.isPlugged {
+                if mayMissOfflineDisplays && !monitor.isEnabled && display(monitor.id) == nil { continue }
                 XCTAssertEqual(display(monitor.id)?.state, seen, "\(monitor.name): \(context)", file: file, line: line)
             } else if let state = display(monitor.id)?.state {
                 // Only a disconnected display may stay in the list without being there.

@@ -16,7 +16,7 @@ import SwiftUI
 /// | mirrored | on, with the picture of another display |
 /// | blackedOut | shows another display (this keeps windows away) and is completely dark |
 /// | pending | being blacked out, for a few seconds |
-/// | disconnected | turned off by the app, the system does not know about it |
+/// | disconnected | turned off by this app or another one, only the hardware knows about it |
 ///
 /// If blacking out ends for any reason (its source was unplugged, it was changed in System Settings),
 /// the display is on again. If only the darkness is lost (macOS resets the colors), it is made dark again.
@@ -63,6 +63,14 @@ class DisplaysViewModel: ObservableObject {
         var notMirroredSince: Date?
     }
     
+    /// How long a disconnected monitor is known to be there.
+    private struct Presence {
+        let since: Date
+        /// Many monitors look unplugged for a while when they go to standby. This one does not, so it is really gone if it is missing.
+        var isReliable = false
+        var missingSince: Date?
+    }
+    
     private let system: DisplaySystem
     private let scheduler: ActionScheduler
     private let defaults: UserDefaults
@@ -71,6 +79,11 @@ class DisplaysViewModel: ObservableObject {
     private var blackOuts: [CGDirectDisplayID: BlackOut] = [:]
     /// Displays the user has turned off right after waking up. They are `.pending` until the displays have settled.
     private var delayedTurnOffs: [CGDirectDisplayID: TurnOffMethod] = [:]
+    private var presences: [CGDirectDisplayID: Presence] = [:]
+    /// Unplugged monitors that are not listed anymore. Turning on everything still tries them, in case they are there.
+    private var unpluggedDisplays: Set<CGDirectDisplayID> = []
+    /// Displays that are off, but not because of this app, and when they were first seen.
+    private var unknownDisplays: [CGDirectDisplayID: Date] = [:]
     /// Where the displays are while all of them are on.
     private var arrangement: [CGDirectDisplayID: CGPoint] = [:]
     private var lastChange: Date
@@ -91,6 +104,7 @@ class DisplaysViewModel: ObservableObject {
     private var displayStatesObserver: AnyCancellable?
     private var pendingRefresh: AnyCancellable?
     private var pendingBlackOutCheck: AnyCancellable?
+    private var pendingOfflineCheck: AnyCancellable?
     private var pendingBuiltInRestore: AnyCancellable?
     private var pendingBuiltInTurnOff: AnyCancellable?
     private var pendingWakeStep: AnyCancellable?
@@ -165,6 +179,7 @@ extension DisplaysViewModel {
         
         let online = system.onlineDisplays()
         let onlineIDs = Set(online.map(\.id))
+        unpluggedDisplays.subtract(onlineIDs)
         for id in blackOuts.keys where !onlineIDs.contains(id) {
             blackOuts[id] = nil
             system.restorePicture(of: id)
@@ -200,7 +215,7 @@ extension DisplaysViewModel {
             newDisplays.append(display)
         }
         
-        displays = newDisplays.sorted { ($0.isPrimary ? 0 : 1, $0.id) < ($1.isPrimary ? 0 : 1, $1.id) }
+        displays = sorted(newDisplays)
         
         // While a display is off the others are rearranged, which must not replace the original arrangement.
         if arrangement.isEmpty || displays.allSatisfy({ $0.state == .active }) {
@@ -208,6 +223,11 @@ extension DisplaysViewModel {
         }
         disconnectedDisplaysStore.save(displays)
         checkBlackOuts()
+        checkOfflineDisplays()
+    }
+    
+    private func sorted(_ displays: [DisplayInfo]) -> [DisplayInfo] {
+        return displays.sorted { ($0.isPrimary ? 0 : 1, $0.id) < ($1.isPrimary ? 0 : 1, $1.id) }
     }
     
     /// Whether a display can be turned off depends on the state of all the others,
@@ -357,6 +377,8 @@ extension DisplaysViewModel {
                 failed.append(display)
             }
         }
+        // Fails if they are really unplugged.
+        for id in unpluggedDisplays { try? change { try system.setEnabled(true, for: id) } }
         system.restoreDefaults()
         scheduleRefresh()
         if isSettling {
@@ -390,6 +412,86 @@ extension DisplaysViewModel {
     private func failure(_ message: String, _ error: Error) -> DisplayError {
         displaysLog.error("\(message, privacy: .private) \(String(describing: error), privacy: .public)")
         return DisplayError(msg: message)
+    }
+}
+
+// MARK: - Displays that are off
+
+extension DisplaysViewModel {
+    /// The system does not tell when a display that is off gets unplugged, or when another app has turned one off.
+    private func checkOfflineDisplays() {
+        pendingOfflineCheck = nil
+        // A dock may still be connecting its monitors. It is checked again once everything has settled.
+        guard !screensAreAsleep, !isSettling, restartingDisplays.isEmpty else { return }
+        guard let offline = system.offlineDisplays() else { return }
+        
+        removeUnpluggedDisplays(connected: Set(offline.map(\.id)))
+        addUnknownDisplays(offline)
+        
+        if !unknownDisplays.isEmpty || displays.contains(where: { $0.state == .disconnected && !$0.isBuiltIn }) {
+            pendingOfflineCheck = scheduler.after(3) { [weak self] in self?.checkOfflineDisplays() }
+        }
+    }
+    
+    /// Removing a monitor that is still there would be worse than listing one that is gone,
+    /// so this needs a monitor that has been visible to the hardware long after it was turned off.
+    private func removeUnpluggedDisplays(connected: Set<CGDirectDisplayID>) {
+        let now = scheduler.now
+        var current: [CGDirectDisplayID: Presence] = [:]
+        for display in displays where display.state == .disconnected && !display.isBuiltIn {
+            var presence = presences[display.id] ?? Presence(since: now)
+            if connected.contains(display.id) {
+                presence.missingSince = nil
+                presence.isReliable = presence.isReliable || now.timeIntervalSince(presence.since) >= 60
+            } else {
+                presence.missingSince = presence.missingSince ?? now
+            }
+            current[display.id] = presence
+        }
+        presences = current
+        
+        let unplugged = displays.filter {
+            guard let presence = current[$0.id], presence.isReliable, let since = presence.missingSince else { return false }
+            return now.timeIntervalSince(since) >= 6
+        }
+        guard !unplugged.isEmpty else { return }
+        for display in unplugged {
+            displaysLog.notice("Display \(display.id, privacy: .public) was unplugged while it was off")
+            presences[display.id] = nil
+            unpluggedDisplays.insert(display.id)
+        }
+        displays.removeAll { unplugged.contains($0) }
+        disconnectedDisplaysStore.save(displays)
+    }
+    
+    /// A monitor that is just being connected is off for a moment too, so only add the ones that stay off.
+    private func addUnknownDisplays(_ offline: [OfflineDisplay]) {
+        let now = scheduler.now
+        let known = Set(displays.map(\.id))
+        unknownDisplays = Dictionary(uniqueKeysWithValues: offline.filter { !known.contains($0.id) }.map {
+            ($0.id, unknownDisplays[$0.id] ?? now)
+        })
+        
+        let found = offline.filter { unknownDisplays[$0.id].map { now.timeIntervalSince($0) >= 3 } ?? false }
+        guard !found.isEmpty else { return }
+        for display in found {
+            displaysLog.notice("Found display \(display.id, privacy: .public), which is off")
+            unknownDisplays[display.id] = nil
+            unpluggedDisplays.remove(display.id)
+        }
+        displays = sorted(displays + found.map {
+            DisplayInfo(
+                id: $0.id,
+                name: $0.name ?? ($0.isBuiltIn ? "Built-in Display" : "Display \($0.id)"),
+                state: .disconnected,
+                isPrimary: false,
+                isBuiltIn: $0.isBuiltIn
+            )
+        })
+        disconnectedDisplaysStore.save(displays)
+        
+        // It may be the only display that is left.
+        if found.contains(where: \.isBuiltIn) { scheduleBuiltInRestore() }
     }
 }
 
@@ -578,7 +680,11 @@ extension DisplaysViewModel {
             }
         }
         
-        // Wait a little, a loose cable or a monitor changing its input may come back right away.
+        scheduleBuiltInRestore()
+    }
+    
+    /// Wait a little, a loose cable or a monitor changing its input may come back right away.
+    private func scheduleBuiltInRestore() {
         pendingBuiltInRestore = scheduler.after(3) { [weak self] in self?.restoreBuiltInDisplayIfNeeded() }
     }
     
@@ -639,6 +745,7 @@ extension DisplaysViewModel {
         screensAreAsleep = true
         pendingRefresh = nil
         pendingBlackOutCheck = nil
+        pendingOfflineCheck = nil
         pendingBuiltInRestore = nil
         pendingBuiltInTurnOff = nil
         pendingWakeStep = nil
@@ -714,6 +821,7 @@ extension DisplaysViewModel {
         builtInTurnedOnForSleep = nil
         isSettling = false
         turnOffDelayedDisplays()
+        checkOfflineDisplays()
     }
     
     /// Gets back the picture of displays that are black although macOS reports them as on.

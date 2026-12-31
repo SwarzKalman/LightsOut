@@ -96,6 +96,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private func showPopover() {
         guard !popover.isShown, let button = statusItem.button else { return }
         
+        displaysViewModel.fetchDisplays()
         let contentView = MenuBarView().environmentObject(displaysViewModel)
         popover.contentViewController = NSHostingController(rootView: contentView)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)

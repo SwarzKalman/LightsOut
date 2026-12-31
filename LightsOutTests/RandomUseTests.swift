@@ -20,7 +20,7 @@ final class RandomUseTests: DisplayTestCase {
     
     private enum Step: CaseIterable {
         case blackOut, disconnect, turnOn, mirror, stopMirroring, turnOnAll
-        case unplug, plug, screenSleep, macSleep, resetColors, endMirroring
+        case unplug, plug, screenSleep, macSleep, resetColors, endMirroring, turnOffElsewhere
     }
     
     /// Waits after every step, like a person would.
@@ -52,9 +52,14 @@ final class RandomUseTests: DisplayTestCase {
     
     private func assertSettled(_ seed: Int, _ history: [String]) {
         let context = "seed \(seed): \(history.joined(separator: ", "))"
-        assertHonest(context)
+        assertHonest(context, mayMissOfflineDisplays: true)
         XCTAssertTrue(mac.monitors.keys.contains { mac.showsPicture($0) }, "Everything is black. \(context)")
         XCTAssertFalse(app.displays.contains { $0.state == .pending }, context)
+        
+        // Opening the panel.
+        app.fetchDisplays()
+        time.pass(4)
+        assertHonest(context)
     }
     
     private func perform(_ step: Step, _ numbers: inout Numbers) -> String {
@@ -83,6 +88,9 @@ final class RandomUseTests: DisplayTestCase {
             sleepMac(for: seconds, isTooFast: Bool.random(using: &numbers))
         case .resetColors: mac.resetColors()
         case .endMirroring: if let display { mac.endMirroring(display.id) }
+        case .turnOffElsewhere:
+            // The other app keeps one display on too.
+            if mac.monitors.keys.filter({ mac.showsPicture($0) }).count > 1 { mac.turnOffElsewhere(monitor) }
         }
         return "\(step) \(display?.id ?? 0)/\(monitor)"
     }

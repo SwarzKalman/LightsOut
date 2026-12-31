@@ -41,6 +41,10 @@ class SimulatedMac: DisplaySystem {
     
     /// A display that refuses to be turned on or mirrored.
     var brokenDisplay: CGDirectDisplayID?
+    /// Monitors that look unplugged while they are in standby.
+    var monitorsInStandby: Set<CGDirectDisplayID> = []
+    /// Only Apple silicon can.
+    var canTellWhatIsConnected = true
     /// The next time a display is turned on, it reports success but has no effect.
     var ignoresNextEnabling = false
     /// Changes of the arrangement: each one makes the screens flicker, and may take the signal of a monitor.
@@ -120,6 +124,13 @@ class SimulatedMac: DisplaySystem {
         }
     }
     
+    func offlineDisplays() -> [OfflineDisplay]? {
+        guard canTellWhatIsConnected else { return nil }
+        return monitors.values.filter { $0.isPlugged && !$0.isEnabled && !monitorsInStandby.contains($0.id) }
+            .sorted { $0.id < $1.id }
+            .map { OfflineDisplay(id: $0.id, name: $0.isBuiltIn ? nil : $0.name, isBuiltIn: $0.isBuiltIn) }
+    }
+    
     // MARK: Changes by the app
     
     func setEnabled(_ enabled: Bool, for id: CGDirectDisplayID) throws {
@@ -192,6 +203,31 @@ class SimulatedMac: DisplaySystem {
         guard monitors[id]?.isPlugged == false else { return }
         monitors[id]?.isPlugged = true
         if monitors[id]!.isOnline { displayIsAdded(id) }
+    }
+    
+    /// The monitor is there, but it takes a moment until it is on.
+    func plugSlowly(_ id: CGDirectDisplayID) {
+        monitors[id]?.isPlugged = true
+        monitors[id]?.isEnabled = false
+        report(.changed)
+        scheduler?.enqueue(after: 2) { [weak self] in
+            self?.monitors[id]?.isEnabled = true
+            self?.displayIsAdded(id)
+        }
+    }
+    
+    /// The Mac does not recognize a monitor that was unplugged, it gets a new ID and is still off.
+    func plugAsNew(_ id: CGDirectDisplayID, newID: CGDirectDisplayID) {
+        guard let old = monitors.removeValue(forKey: id), !old.isPlugged else { return }
+        monitors[newID] = Monitor(id: newID, name: old.name, isBuiltIn: false, isEnabled: old.isEnabled, origin: old.origin)
+    }
+    
+    /// Another app turned a display off.
+    func turnOffElsewhere(_ id: CGDirectDisplayID) {
+        guard monitors[id]?.isOnline == true else { return }
+        monitors[id]?.isEnabled = false
+        monitors[id]?.isDark = false
+        displayIsGone(id)
     }
     
     /// Mirroring turned off in System Settings.

@@ -32,6 +32,7 @@
 				Errors/ConfigurationError.swift,
 				Services/DisconnectedDisplaysStore.swift,
 				Services/DisplaySystem.swift,
+				Services/MonitorIdentity.swift,
 			);
 			target = F9C24CBF2CF67885004094EC /* LightsOutTests */;
 		};
