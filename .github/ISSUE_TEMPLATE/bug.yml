@@ -1,0 +1,35 @@
+name: Something does not work
+description: A display does not turn off or on, stays black, or something else goes wrong
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your Mac and monitors
+      description: How are the monitors connected? Mention docks, hubs and adapters too.
+      placeholder: MacBook Pro M1, one Dell U2720Q on a USB-C dock
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Of macOS and of LightsOut Plus
+      placeholder: macOS 27.3, LightsOut Plus 1.2.2
+    validations:
+      required: true
+  - type: checkboxes
+    id: when
+    attributes:
+      label: When does it happen?
+      options:
+        - label: After sleep
+        - label: After plugging in or unplugging a monitor
+        - label: With “Always black out” or Shift

@@ -350,7 +350,7 @@
 				CODE_SIGN_ENTITLEMENTS = LightsOut/LightsOut.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.2.1;
+				CURRENT_PROJECT_VERSION = 1.2.2;
 				DEVELOPMENT_ASSET_PATHS = "\"LightsOut/Preview Content\"";
 				DEVELOPMENT_TEAM = J2X3H4YW77;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -364,7 +364,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.swarzkalman.LightsOut;
 				PRODUCT_MODULE_NAME = LightsOut;
 				PRODUCT_NAME = "LightsOut Plus";
@@ -384,7 +384,7 @@
 				CODE_SIGN_ENTITLEMENTS = LightsOut/LightsOut.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.2.1;
+				CURRENT_PROJECT_VERSION = 1.2.2;
 				DEVELOPMENT_ASSET_PATHS = "\"LightsOut/Preview Content\"";
 				DEVELOPMENT_TEAM = J2X3H4YW77;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -398,7 +398,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.1;
+				MARKETING_VERSION = 1.2.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.swarzkalman.LightsOut;
 				PRODUCT_MODULE_NAME = LightsOut;
 				PRODUCT_NAME = "LightsOut Plus";
