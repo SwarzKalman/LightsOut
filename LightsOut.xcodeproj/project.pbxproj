@@ -12,7 +12,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		F9C24CAF2CF67884004094EC /* LightsOut.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = LightsOut.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F9C24CAF2CF67884004094EC /* LightsOut Plus.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "LightsOut Plus.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F9C24CC02CF67885004094EC /* LightsOutTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = LightsOutTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -86,7 +86,7 @@
 		F9C24CB02CF67884004094EC /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				F9C24CAF2CF67884004094EC /* LightsOut.app */,
+				F9C24CAF2CF67884004094EC /* LightsOut Plus.app */,
 				F9C24CC02CF67885004094EC /* LightsOutTests.xctest */,
 			);
 			name = Products;
@@ -116,7 +116,7 @@
 				F98E007D2CFA1D6200A25515 /* Sparkle */,
 			);
 			productName = LightsOut;
-			productReference = F9C24CAF2CF67884004094EC /* LightsOut.app */;
+			productReference = F9C24CAF2CF67884004094EC /* LightsOut Plus.app */;
 			productType = "com.apple.product-type.application";
 		};
 		F9C24CBF2CF67885004094EC /* LightsOutTests */ = {
@@ -347,7 +347,7 @@
 				CODE_SIGN_ENTITLEMENTS = LightsOut/LightsOut.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.2.0;
+				CURRENT_PROJECT_VERSION = 1.2.1;
 				DEVELOPMENT_ASSET_PATHS = "\"LightsOut/Preview Content\"";
 				DEVELOPMENT_TEAM = J2X3H4YW77;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -361,9 +361,10 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.swarzkalman.LightsOut;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = LightsOut;
+				PRODUCT_NAME = "LightsOut Plus";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -380,7 +381,7 @@
 				CODE_SIGN_ENTITLEMENTS = LightsOut/LightsOut.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.2.0;
+				CURRENT_PROJECT_VERSION = 1.2.1;
 				DEVELOPMENT_ASSET_PATHS = "\"LightsOut/Preview Content\"";
 				DEVELOPMENT_TEAM = J2X3H4YW77;
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -394,9 +395,10 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.2.0;
+				MARKETING_VERSION = 1.2.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.swarzkalman.LightsOut;
-				PRODUCT_NAME = "$(TARGET_NAME)";
+				PRODUCT_MODULE_NAME = LightsOut;
+				PRODUCT_NAME = "LightsOut Plus";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 			};

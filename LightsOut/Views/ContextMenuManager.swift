@@ -72,7 +72,7 @@ class ContextMenuManager {
 
         // Quit
         menu.addItem(NSMenuItem(
-            title: "Quit LightsOut",
+            title: "Quit LightsOut Plus",
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         ))

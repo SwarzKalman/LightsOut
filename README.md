@@ -1,11 +1,12 @@
 <div align="center">
-<a href="https://github.com/SwarzKalman/LightsOut/releases/"><img src="https://github.com/user-attachments/assets/2007db73-5485-4296-9205-e9626ff3ac81" width="128" height="165" alt="LightsOut" align="center"/></a>
+<a href="https://github.com/SwarzKalman/LightsOut/releases/"><img src="https://github.com/user-attachments/assets/2007db73-5485-4296-9205-e9626ff3ac81" width="128" height="165" alt="LightsOut Plus" align="center"/></a>
 
-<h2>LightsOut</h2>
+<h1>LightsOut Plus</h1>
+<h3>Turn off your MacBook screen or any monitor</h3>
 <p><b>Forever free</b> menubar utility to disable any monitor with a simple button press - No more cable fidgeting or using bloated apps!</p>
-<a href="https://github.com/SwarzKalman/LightsOut/releases/download/v1.2.0/LightsOut.dmg"><img src="https://user-images.githubusercontent.com/37590873/219133640-8b7a0179-20a7-4e02-8887-fbbd2eaad64b.png" width="180" alt="Download for macOS"/></a><br/>
-<b>The <a href="https://github.com/SwarzKalman/LightsOut/releases/">latest app version</a> (1.2.0) requires macOS 13.5 or later.</b><br/>
-LightsOut lives in the menu bar: click its icon there, or open the app again to show the panel.
+<a href="https://github.com/SwarzKalman/LightsOut/releases/latest/download/LightsOutPlus.dmg"><img src="https://user-images.githubusercontent.com/37590873/219133640-8b7a0179-20a7-4e02-8887-fbbd2eaad64b.png" width="180" alt="Download for macOS"/></a><br/>
+<b>The <a href="https://github.com/SwarzKalman/LightsOut/releases/">latest app version</a> requires macOS 13.5 or later.</b><br/>
+LightsOut Plus lives in the menu bar: click its icon there, or open the app again to show the panel.
 </div>
 <hr>
 <div align="center">
@@ -16,11 +17,11 @@ LightsOut lives in the menu bar: click its icon there, or open the app again to 
 <hr>
 
 > [!TIP]
-> **All screens black?** Press <kbd>⌃ Control</kbd> + <kbd>⌥ Option</kbd> + <kbd>⌘ Command</kbd> + <kbd>L</kbd> to turn every display back on. If they are still black after a few seconds, press it again: this restarts the external monitors. It works even if you cannot see anything, as long as LightsOut is running.
+> **All screens black?** Press <kbd>⌃ Control</kbd> + <kbd>⌥ Option</kbd> + <kbd>⌘ Command</kbd> + <kbd>L</kbd> to turn every display back on. If they are still black after a few seconds, press it again: this restarts the external monitors. It works even if you cannot see anything, as long as LightsOut Plus is running.
 
-## What's new in this version
+## What's new compared to LightsOut
 
-This is a modified version of [LightsOut](https://github.com/AlonX2/LightsOut) by [AlonX2](https://github.com/AlonX2), who no longer maintains the original and encouraged forks. These were added to the original 1.1.0:
+LightsOut Plus is a modified version of [LightsOut](https://github.com/AlonX2/LightsOut) by [AlonX2](https://github.com/AlonX2), who no longer maintains the original and encouraged forks. These were added to the original 1.1.0:
 
 **Never get stuck with a black screen**
 - **Emergency shortcut:** ⌃⌥⌘L turns on all displays. If they are on already, it restarts the external monitors to get back a lost signal.
