@@ -4,7 +4,8 @@
 <h1>LightsOut Plus</h1>
 <h3>Turn off your MacBook screen or any monitor</h3>
 <p><b>Forever free</b> menubar utility to disable any monitor with a simple button press - No more cable fidgeting or using bloated apps!</p>
-<b>The first release is coming soon.</b> Until then you can build the app with Xcode, see <a href="#development">Development</a>. It requires macOS 13.5 or later.<br/>
+<a href="https://github.com/SwarzKalman/LightsOut/releases/latest/download/LightsOutPlus.dmg"><img src="https://user-images.githubusercontent.com/37590873/219133640-8b7a0179-20a7-4e02-8887-fbbd2eaad64b.png" width="180" alt="Download for macOS"/></a><br/>
+<b>The <a href="https://github.com/SwarzKalman/LightsOut/releases/">latest app version</a> requires macOS 13.5 or later.</b><br/>
 LightsOut Plus lives in the menu bar: click its icon there, or open the app again to show the panel.
 </div>
 <hr>
@@ -90,6 +91,8 @@ In the **Shortcuts** app, add the *Run Shell Script* action with a command like 
 Open `LightsOut.xcodeproj` in Xcode, select your own team under *Signing & Capabilities*, and run the `LightsOut` scheme.
 
 Run the tests with <kbd>⌘U</kbd> in Xcode, or with `xcodebuild test -project LightsOut.xcodeproj -scheme LightsOut -destination 'platform=macOS'`. They use a simulated Mac, so your own displays are not touched.
+
+`scripts/release.sh` builds the disk image for a release, its first lines tell what it needs.
 
 ## License
 
