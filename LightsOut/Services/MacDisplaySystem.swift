@@ -72,8 +72,10 @@ class MacDisplaySystem: DisplaySystem {
         
         return displayList(CGGetOnlineDisplayList).map { id in
             let source = CGDisplayMirrorsDisplay(id)
+            let uuid = CGDisplayCreateUUIDFromDisplayID(id)?.takeRetainedValue()
             return SystemDisplay(
                 id: id,
+                uuid: uuid.map { CFUUIDCreateString(nil, $0) as String },
                 name: names[id],
                 isBuiltIn: CGDisplayIsBuiltin(id) == 1,
                 isPhysical: !unknownVendors.contains(CGDisplayVendorNumber(id)),

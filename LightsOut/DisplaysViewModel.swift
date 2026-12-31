@@ -27,7 +27,7 @@ import SwiftUI
 /// have settled (`isSettling`). A blacked out built-in display needs no change after waking up. A disconnected
 /// one has to be turned on, otherwise an external monitor may stay black.
 class DisplaysViewModel: ObservableObject {
-    enum TurnOffMethod {
+    enum TurnOffMethod: String, Codable {
         case blackOut
         case disconnect
     }
@@ -38,6 +38,8 @@ class DisplaysViewModel: ObservableObject {
     private static let keepOneDisplayOnKey = "KeepOneDisplayOn"
     private static let turnOffBuiltInOnReconnectKey = "TurnOffBuiltInOnReconnect"
     private static let alwaysBlackOutKey = "AlwaysBlackOut"
+    private static let rememberTurnedOffKey = "RememberTurnedOff"
+    private static let turnedOffDisplaysKey = "TurnedOffDisplays"
 
     @Published var displays: [DisplayInfo] = [] {
         didSet { observeDisplayStates() }
@@ -54,6 +56,21 @@ class DisplaysViewModel: ObservableObject {
     /// When enabled, displays are blacked out instead of disconnected, even without holding Shift.
     @Published var alwaysBlackOut: Bool {
         didSet { defaults.set(alwaysBlackOut, forKey: Self.alwaysBlackOutKey) }
+    }
+    
+    /// When enabled, displays that are off when the app quits are turned off again when it starts.
+    @Published var rememberTurnedOff: Bool {
+        didSet {
+            defaults.set(rememberTurnedOff, forKey: Self.rememberTurnedOffKey)
+            if !rememberTurnedOff { displaysToTurnOff = [] }
+            saveTurnedOffDisplays()
+        }
+    }
+    
+    private struct TurnedOffDisplay: Codable, Equatable {
+        let uuid: String
+        let isBuiltIn: Bool
+        let method: TurnOffMethod
     }
     
     /// A display the app keeps dark. Its state is `.pending` or `.blackedOut`.
@@ -79,6 +96,9 @@ class DisplaysViewModel: ObservableObject {
     private var blackOuts: [CGDirectDisplayID: BlackOut] = [:]
     /// Displays the user has turned off right after waking up. They are `.pending` until the displays have settled.
     private var delayedTurnOffs: [CGDirectDisplayID: TurnOffMethod] = [:]
+    /// These were off when the app was quit. They are turned off again as soon as it is safe.
+    private var displaysToTurnOff: [TurnedOffDisplay] = []
+    private let startedAt: Date
     private var presences: [CGDirectDisplayID: Presence] = [:]
     /// Unplugged monitors that are not listed anymore. Turning on everything still tries them, in case they are there.
     private var unpluggedDisplays: Set<CGDirectDisplayID> = []
@@ -108,6 +128,7 @@ class DisplaysViewModel: ObservableObject {
     private var pendingBuiltInRestore: AnyCancellable?
     private var pendingBuiltInTurnOff: AnyCancellable?
     private var pendingWakeStep: AnyCancellable?
+    private var pendingStartStep: AnyCancellable?
     private var pendingRestart: AnyCancellable?
     
     init(system: DisplaySystem, scheduler: ActionScheduler, defaults: UserDefaults = .standard) {
@@ -116,14 +137,20 @@ class DisplaysViewModel: ObservableObject {
         self.defaults = defaults
         disconnectedDisplaysStore = DisconnectedDisplaysStore(defaults: defaults)
         lastChange = scheduler.now
+        startedAt = scheduler.now
         keepOneDisplayOn = defaults.object(forKey: Self.keepOneDisplayOnKey) as? Bool ?? true
         turnOffBuiltInOnReconnect = defaults.object(forKey: Self.turnOffBuiltInOnReconnectKey) as? Bool ?? true
         alwaysBlackOut = defaults.bool(forKey: Self.alwaysBlackOutKey)
+        rememberTurnedOff = defaults.bool(forKey: Self.rememberTurnedOffKey)
         
+        if rememberTurnedOff, let data = defaults.data(forKey: Self.turnedOffDisplaysKey) {
+            displaysToTurnOff = (try? JSONDecoder().decode([TurnedOffDisplay].self, from: data)) ?? []
+        }
         // Displays that are on again become active while refreshing.
         displays = disconnectedDisplaysStore.load()
         refresh()
         system.onEvent = { [weak self] in self?.handle($0) }
+        scheduleRememberedTurnOff(after: Self.settlingTime)
     }
     
     private func handle(_ event: DisplayEvent) {
@@ -202,6 +229,7 @@ extension DisplaysViewModel {
                 isPrimary: reported.isPrimary,
                 isBuiltIn: reported.isBuiltIn
             )
+            display.uuid = reported.uuid ?? display.uuid
             // Displays without a screen keep the name they had before.
             display.name = reported.name ?? display.name
             display.isPrimary = reported.isPrimary
@@ -210,7 +238,10 @@ extension DisplaysViewModel {
         }
         
         // The system does not report disconnected displays, but they have to stay in the list.
+        // Unless they are on again with another ID.
+        let onlineUUIDs = Set(online.compactMap(\.uuid))
         for display in displays where display.state == .disconnected && !newDisplays.contains(display) {
+            if let uuid = display.uuid, onlineUUIDs.contains(uuid) { continue }
             display.isPrimary = false
             newDisplays.append(display)
         }
@@ -224,6 +255,7 @@ extension DisplaysViewModel {
         disconnectedDisplaysStore.save(displays)
         checkBlackOuts()
         checkOfflineDisplays()
+        saveTurnedOffDisplays()
     }
     
     private func sorted(_ displays: [DisplayInfo]) -> [DisplayInfo] {
@@ -343,6 +375,7 @@ extension DisplaysViewModel {
     }
     
     func turnOnDisplay(display: DisplayInfo) throws(DisplayError) {
+        displaysToTurnOff.removeAll { $0.uuid == display.uuid }
         switch display.state {
         case .disconnected:
             try reconnect(display)
@@ -364,6 +397,7 @@ extension DisplaysViewModel {
         displaysLog.notice("Turning on all displays")
         builtInStateBeforeRestore = nil
         pendingBuiltInTurnOff = nil
+        displaysToTurnOff = []
         let isEverythingOn = displays.allSatisfy { $0.state == .active }
         var failed: [DisplayInfo] = []
         for display in displays {
@@ -412,6 +446,77 @@ extension DisplaysViewModel {
     private func failure(_ message: String, _ error: Error) -> DisplayError {
         displaysLog.error("\(message, privacy: .private) \(String(describing: error), privacy: .public)")
         return DisplayError(msg: message)
+    }
+}
+
+// MARK: - Remembering displays that are off
+
+extension DisplaysViewModel {
+    /// They are on again as soon as the app quits, so this has to be saved all the time.
+    private func saveTurnedOffDisplays() {
+        guard rememberTurnedOff else { return defaults.set(nil, forKey: Self.turnedOffDisplaysKey) }
+        
+        let turnedOff = displays.compactMap { display -> TurnedOffDisplay? in
+            guard let uuid = display.uuid, let method = methodToRemember(for: display) else { return nil }
+            return TurnedOffDisplay(uuid: uuid, isBuiltIn: display.isBuiltIn, method: method)
+        }
+        let waiting = displaysToTurnOff.filter { entry in !turnedOff.contains { $0.uuid == entry.uuid } }
+        defaults.set(try? JSONEncoder().encode(turnedOff + waiting), forKey: Self.turnedOffDisplaysKey)
+    }
+    
+    private func methodToRemember(for display: DisplayInfo) -> TurnOffMethod? {
+        if let method = delayedTurnOffs[display.id] { return method }
+        guard !restartingDisplays.contains(display) else { return nil }
+        // The built-in display may only be on until a monitor is connected again.
+        let isOnForNow = display.isBuiltIn && turnOffBuiltInOnReconnect
+        switch isOnForNow ? builtInStateBeforeRestore ?? display.state : display.state {
+        case .disconnected: return .disconnect
+        case .blackedOut, .pending: return .blackOut
+        case .active, .mirrored: return nil
+        }
+    }
+    
+    private func scheduleRememberedTurnOff(after delay: TimeInterval) {
+        guard !displaysToTurnOff.isEmpty else { return }
+        pendingStartStep = scheduler.after(delay) { [weak self] in self?.turnOffRememberedDisplays() }
+    }
+    
+    private func turnOffRememberedDisplays() {
+        guard !screensAreAsleep, !isSettling, !system.isScreenLocked, scheduler.now.timeIntervalSince(lastChange) >= 5 else {
+            return scheduleRememberedTurnOff(after: 5)
+        }
+        refresh()
+        
+        for entry in displaysToTurnOff {
+            guard let display = displays.first(where: { $0.uuid == entry.uuid }) else { continue }
+            // It may still be off after a crash, or be listed as off although it is not connected yet.
+            guard display.state.isOn else { continue }
+            // At least one display has to stay on, even if everything was off before.
+            guard isAnyDisplayStayingOn else { continue }
+            displaysLog.notice("Display \(display.id, privacy: .public) was off when the app was quit, turning it off again")
+            displaysToTurnOff.removeAll { $0 == entry }
+            do throws(DisplayError) { try turnOff(display, entry.method) } catch { refresh() }
+        }
+        
+        if scheduler.now.timeIntervalSince(startedAt) >= 60 { forgetMissingDisplays() }
+        saveTurnedOffDisplays()
+        scheduleRememberedTurnOff(after: 5)
+    }
+    
+    private var isAnyDisplayStayingOn: Bool {
+        let turnedOffSoon = displays.filter { display in displaysToTurnOff.contains { $0.uuid == display.uuid } }.map(\.id)
+        let notOn = displays.filter { !$0.state.isOn }.map(\.id)
+        return system.onlineDisplays().contains {
+            $0.isPhysical && $0.isActive && !turnedOffSoon.contains($0.id) && !notOn.contains($0.id)
+        }
+    }
+    
+    /// A monitor that is connected much later stays on. Without a monitor the built-in display stays on until there is one.
+    private func forgetMissingDisplays() {
+        if let builtIn = displaysToTurnOff.first(where: \.isBuiltIn) {
+            builtInStateBeforeRestore = builtIn.method == .blackOut ? .blackedOut : .disconnected
+        }
+        displaysToTurnOff = []
     }
 }
 

@@ -106,12 +106,13 @@ class SimulatedMac: DisplaySystem {
         let mainID = mainID
         guard mainID != nil else {
             // macOS needs at least one display.
-            return [SystemDisplay(id: 14, name: nil, isBuiltIn: false, isPhysical: false, isActive: !isAsleep,
+            return [SystemDisplay(id: 14, uuid: nil, name: nil, isBuiltIn: false, isPhysical: false, isActive: !isAsleep,
                                   isAsleep: isAsleep, isPrimary: true, mirrorSource: nil, origin: .zero)]
         }
         return monitors.values.filter(\.isOnline).sorted { $0.id < $1.id }.map {
             SystemDisplay(
                 id: $0.id,
+                uuid: "uuid of \($0.name)",
                 name: $0.mirrorSource == nil ? $0.name : nil,
                 isBuiltIn: $0.isBuiltIn,
                 isPhysical: true,
@@ -228,6 +229,21 @@ class SimulatedMac: DisplaySystem {
         monitors[id]?.isEnabled = false
         monitors[id]?.isDark = false
         displayIsGone(id)
+    }
+    
+    /// macOS turns every display on again when the app that turned them off quits.
+    func appQuits() {
+        for id in monitors.keys {
+            monitors[id]?.isEnabled = true
+            monitors[id]?.isDark = false
+            monitors[id]?.mirrorSource = nil
+        }
+    }
+    
+    /// The same monitor may have another ID after a restart.
+    func changeID(of id: CGDirectDisplayID, to newID: CGDirectDisplayID) {
+        guard let old = monitors.removeValue(forKey: id) else { return }
+        monitors[newID] = Monitor(id: newID, name: old.name, isBuiltIn: old.isBuiltIn, isPlugged: old.isPlugged, origin: old.origin)
     }
     
     /// Mirroring turned off in System Settings.

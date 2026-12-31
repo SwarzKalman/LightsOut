@@ -89,6 +89,13 @@ struct ContentView: View {
                 iconWhenOn: "moon.fill",
                 isOn: $viewModel.alwaysBlackOut
             )
+            SettingToggle(
+                title: "Remember displays that are off",
+                subtitle: "Turns them off again when the app starts",
+                icon: "clock.arrow.circlepath",
+                iconWhenOn: "clock.arrow.circlepath",
+                isOn: $viewModel.rememberTurnedOff
+            )
 
             // Footer Section
             VStack(spacing: 0) {

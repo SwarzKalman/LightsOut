@@ -12,6 +12,7 @@ class DisconnectedDisplaysStore {
         let id: CGDirectDisplayID
         let name: String
         let isBuiltIn: Bool
+        let uuid: String?
     }
     
     private struct Snapshot: Codable {
@@ -29,7 +30,7 @@ class DisconnectedDisplaysStore {
     func save(_ displays: [DisplayInfo]) {
         let entries = displays
             .filter { $0.state == .disconnected }
-            .map { Entry(id: $0.id, name: $0.name, isBuiltIn: $0.isBuiltIn) }
+            .map { Entry(id: $0.id, name: $0.name, isBuiltIn: $0.isBuiltIn, uuid: $0.uuid) }
         let snapshot = Snapshot(bootSession: Self.bootSession, displays: entries)
         defaults.set(try? JSONEncoder().encode(snapshot), forKey: Self.key)
     }
@@ -42,7 +43,9 @@ class DisconnectedDisplaysStore {
               snapshot.bootSession == Self.bootSession else { return [] }
         
         return snapshot.displays.map {
-            DisplayInfo(id: $0.id, name: $0.name, state: .disconnected, isPrimary: false, isBuiltIn: $0.isBuiltIn)
+            DisplayInfo(
+                id: $0.id, name: $0.name, state: .disconnected, isPrimary: false, isBuiltIn: $0.isBuiltIn, uuid: $0.uuid
+            )
         }
     }
     
