@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Turn off your MacBook screen with the lid open – LightsOut Plus</title>
+    <meta name="description" content="Free, open-source Mac menu bar app that turns off the built-in MacBook display or any external monitor with one click, without closing the lid or unplugging a cable.">
+    <link rel="canonical" href="https://swarzkalman.github.io/LightsOut/">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://swarzkalman.github.io/LightsOut/">
+    <meta property="og:title" content="Turn off your MacBook screen. Leave the lid open.">
+    <meta property="og:description" content="LightsOut Plus is a free menu bar app that turns off any display of your Mac with a click.">
+    <meta property="og:image" content="https://swarzkalman.github.io/LightsOut/images/preview.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" href="images/icon.png">
+    <link rel="stylesheet" href="style.css">
+    <script src="lights.js"></script>
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "LightsOut Plus",
+        "description": "Menu bar app for the Mac that turns off the built-in display or any external monitor with one click.",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "macOS 13.5 or later",
+        "url": "https://swarzkalman.github.io/LightsOut/",
+        "downloadUrl": "https://github.com/SwarzKalman/LightsOut/releases/latest",
+        "image": "https://swarzkalman.github.io/LightsOut/images/icon.png",
+        "screenshot": "https://swarzkalman.github.io/LightsOut/images/panel.png",
+        "license": "https://github.com/SwarzKalman/LightsOut/blob/main/LICENSE",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+    }
+    </script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="top">
+    <div class="wrap">
+        <a class="brand" href="./"><img src="images/icon.png" width="34" height="34" alt="">LightsOut Plus</a>
+        <nav aria-label="Main">
+            <a href="#questions">Questions</a>
+            <a href="https://github.com/SwarzKalman/LightsOut">GitHub</a>
+        </nav>
+        <button class="lights" type="button">Lights on</button>
+    </div>
+</header>
+
+<main id="main">
+    <div class="hero">
+        <div class="wrap">
+            <div>
+                <h1>Turn off your MacBook screen. Leave the lid open.</h1>
+                <p class="lead">LightsOut Plus is a free menu bar app that turns off any display of your Mac with a click: the built-in one, or an external monitor. Your windows move to the displays that stay on.</p>
+                <div class="get">
+                    <a class="button" href="https://github.com/SwarzKalman/LightsOut/releases/latest/download/LightsOutPlus.dmg">Download for macOS</a>
+                    <span class="needs">Open source. Needs macOS 13.5 or later.</span>
+                </div>
+            </div>
+            <div class="panel" role="group" aria-label="Try the panel of the app">
+                <h2>Try it on this desk</h2>
+                <div class="row"><span id="name-external">External monitor</span><button type="button" data-display="external" aria-labelledby="name-external state-external"><span id="state-external">Active</span></button></div>
+                <div class="row"><span id="name-mac">Built-in display</span><button type="button" data-display="mac" aria-labelledby="name-mac state-mac"><span id="state-mac">Active</span></button></div>
+                <p role="status">Click “Active” to turn a display off.</p>
+            </div>
+        </div>
+
+        <svg class="scene" viewBox="0 0 1200 380" role="img" aria-label="A desk with a lamp, an external monitor and an open MacBook">
+            <defs>
+                <linearGradient id="light" gradientUnits="userSpaceOnUse" x1="262" y1="222" x2="520" y2="400">
+                    <stop offset="0" stop-color="#fff3a6"/><stop offset="1" stop-color="#fff8d6" stop-opacity="0.25"/>
+                </linearGradient>
+            </defs>
+            <polygon class="cone" points="302,179 760,380 262,380 216,261"/>
+            <g class="lamp" transform="translate(10 74) scale(0.72)">
+                <rect x="100" y="70" width="320" height="355" fill="transparent"/>
+                <path d="M207 385 132 254 262 140" fill="none" class="arm" stroke-width="25"/>
+                <circle class="bulb" cx="340" cy="198" r="40"/>
+                <path d="M405 146A83 83 0 0 0 286 260Z" fill="#ffc233"/>
+                <path d="M252 111 312 166" stroke="#ffc233" stroke-width="48" stroke-linecap="round"/>
+                <circle cx="132" cy="254" r="22" fill="#ffc233"/>
+                <path d="M138 425a45 45 0 0 1 45-45h110a45 45 0 0 1 45 45Z" fill="#ffc233"/>
+            </g>
+            <g class="external">
+                <path class="metal" d="M628 296h64l8 72h40a12 12 0 0 1 12 12H568a12 12 0 0 1 12-12h40Z"/>
+                <rect class="body" x="440" y="34" width="440" height="268" rx="16"/>
+                <rect x="452" y="46" width="416" height="244" rx="6" fill="#3f6f91"/>
+                <path d="M452 236q110-60 208-16t208-34v98a6 6 0 0 1-6 6H458a6 6 0 0 1-6-6Z" fill="#5f8fb0"/>
+                <path d="M452 58v-6a6 6 0 0 1 6-6h404a6 6 0 0 1 6 6v6Z" fill="#dbe6ee" opacity="0.85"/>
+                <rect class="dark" x="452" y="46" width="416" height="244" rx="6"/>
+            </g>
+            <g class="mac">
+                <rect class="body" x="930" y="208" width="232" height="160" rx="11"/>
+                <rect x="938" y="216" width="216" height="142" rx="4" fill="#3f6f91"/>
+                <path d="M938 326q58-34 108-10t108-20v58a4 4 0 0 1-4 4H942a4 4 0 0 1-4-4Z" fill="#5f8fb0"/>
+                <path d="M938 224v-4a4 4 0 0 1 4-4h208a4 4 0 0 1 4 4v4Z" fill="#dbe6ee" opacity="0.85"/>
+                <rect class="dark" x="938" y="216" width="216" height="142" rx="4"/>
+                <path class="metal" d="M898 366h296v4a10 10 0 0 1-10 10H908a10 10 0 0 1-10-10Z"/>
+            </g>
+            <g class="window from-external">
+                <rect x="484" y="86" width="196" height="146" rx="9" fill="#fff"/>
+                <circle cx="498" cy="99" r="4" fill="#ff5f57"/><circle cx="511" cy="99" r="4" fill="#febc2e"/><circle cx="524" cy="99" r="4" fill="#28c840"/>
+                <path d="M500 126h110M500 146h164M500 166h164M500 186h138M500 206h152" stroke="#b9c9d6" stroke-width="7" stroke-linecap="round"/>
+            </g>
+            <g class="window from-mac">
+                <rect x="982" y="240" width="126" height="92" rx="7" fill="#ffe9ae"/>
+                <circle cx="992" cy="250" r="3" fill="#ff5f57"/><circle cx="1001" cy="250" r="3" fill="#febc2e"/><circle cx="1010" cy="250" r="3" fill="#28c840"/>
+                <path d="M994 272h70M994 287h102M994 302h102M994 317h60" stroke="#d3a63a" stroke-width="5" stroke-linecap="round"/>
+            </g>
+        </svg>
+        <div class="desk"></div>
+    </div>
+
+    <section>
+        <div class="wrap clicks">
+            <img src="images/panel.png" width="760" height="1234" loading="lazy" alt="The panel of LightsOut Plus. The external display is active, the built-in display is disabled, and there are four settings below them.">
+            <div>
+                <h2>Everything is in the menu bar</h2>
+                <dl>
+                    <dt>Click a display to turn it off</dt>
+                    <dd>macOS treats it as if you had unplugged it. The windows on it move to another display.</dd>
+                    <dt>Click it again to turn it on</dt>
+                    <dd>You do not have to look for a cable or open System Settings.</dd>
+                    <dt>Hold Shift to black it out instead</dt>
+                    <dd>The display stays connected, but gets completely dark. This helps with monitors that do not like being disconnected. <a href="disable-methods.html">How the two methods differ</a></dd>
+                    <dt>Mirror to an external display</dt>
+                    <dd>The icon next to a monitor shows the picture of the built-in display on it.</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <div class="wrap">
+            <h2>Everything went black? Press these four keys.</h2>
+            <div class="keys" role="img" aria-label="Control, Option, Command and L">
+                <kbd>⌃<span>control</span></kbd><kbd>⌥<span>option</span></kbd><kbd>⌘<span>command</span></kbd><kbd>L<span>&nbsp;</span></kbd>
+            </div>
+            <p class="after">This turns on every display, even if you cannot see anything. If a monitor is still black after a few seconds, press them again: that restarts it, which brings back a lost signal.</p>
+            <div class="three">
+                <div>
+                    <h3>The last display stays on</h3>
+                    <p>The app does not turn off the only display you have left, unless you allow it in the settings.</p>
+                </div>
+                <div>
+                    <h3>Unplugging is no problem</h3>
+                    <p>Without a monitor, the built-in display turns on by itself. It goes off again when the monitor is back.</p>
+                </div>
+                <div>
+                    <h3>Made for docks and sleep</h3>
+                    <p>Docks connect their monitors again when the Mac wakes up. The app waits until that is done before it turns anything off.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <div class="wrap">
+            <h2>Other ways to turn off the MacBook screen</h2>
+            <p>You can get a dark built-in display without an app too. This is what you give up.</p>
+            <div class="scroll" tabindex="0" role="region" aria-label="Comparison">
+                <table>
+                    <thead><tr><th scope="col">Method</th><th scope="col">Lid stays open</th><th scope="col">Windows leave it</th><th scope="col">The catch</th></tr></thead>
+                    <tbody>
+                        <tr><th scope="row">Close the lid</th><td data-label="Lid stays open">No</td><td data-label="Windows leave it">Yes</td><td>You lose the keyboard, the trackpad, Touch ID and the camera, and usually need the power adapter.</td></tr>
+                        <tr><th scope="row">Brightness to zero</th><td data-label="Lid stays open">Yes</td><td data-label="Windows leave it">No</td><td>Windows and the pointer still end up on a display you cannot see.</td></tr>
+                        <tr><th scope="row">Mirror the displays</th><td data-label="Lid stays open">Yes</td><td data-label="Windows leave it">Yes</td><td>The built-in display stays lit and shows the same picture.</td></tr>
+                        <tr><th scope="row">LightsOut Plus</th><td data-label="Lid stays open">Yes</td><td data-label="Windows leave it">Yes</td><td>The app has to keep running. When you quit it, macOS turns the display on again.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
+    <section>
+        <div class="wrap">
+            <h2>Control it from the Terminal or Shortcuts</h2>
+            <p>The app contains the <code>lightsout</code> command. Use it in scripts, or in the Shortcuts app to give a display its own keyboard shortcut.</p>
+<pre tabindex="0">$ <b>lightsout list</b>
+1    on            Built-in Retina Display (built-in, primary)
+2    on            Studio Display
+$ <b>lightsout off builtin</b>
+Built-in Retina Display is disconnected.
+$ <b>lightsout on all</b>
+Built-in Retina Display is on.
+Studio Display is already on.</pre>
+            <p class="after"><a href="https://github.com/SwarzKalman/LightsOut#command-line">All commands and how to set it up</a></p>
+        </div>
+    </section>
+
+    <section id="questions">
+        <div class="wrap">
+            <h2>Questions</h2>
+            <div class="faq">
+                <div>
+                    <h3>How do I turn off the MacBook display when I use an external monitor?</h3>
+                    <p>Click the lamp in the menu bar, then click “Active” next to the built-in display. The keyboard, the trackpad and Touch ID keep working, because the lid stays open.</p>
+                </div>
+                <div>
+                    <h3>Is the display really off?</h3>
+                    <p>With a normal click it is disconnected, so macOS does not use it at all. With Shift it is still connected, but completely dark.</p>
+                </div>
+                <div>
+                    <h3>Does it stay off after a restart?</h3>
+                    <p>If you want it to. Turn on “Remember displays that are off” in the panel and “Launch at Login” in the right-click menu. About 15 seconds after the app starts, the same displays go off again.</p>
+                </div>
+                <div>
+                    <h3>What happens when the Mac sleeps?</h3>
+                    <p>A disconnected built-in display turns on after sleep and stays on until you turn it off, because an external monitor could stay black otherwise. A blacked out display gets dark again by itself.</p>
+                </div>
+                <div>
+                    <h3>Can I use more external monitors with it?</h3>
+                    <p>No. It only turns off displays your Mac already uses. A monitor your Mac does not support does not show up in the list.</p>
+                </div>
+                <div>
+                    <h3>Does it work on Intel Macs?</h3>
+                    <p>It is made for both, but only tested on Apple silicon. Finding displays that another app has turned off needs Apple silicon.</p>
+                </div>
+                <div>
+                    <h3>Is it safe?</h3>
+                    <p>The app runs in the macOS sandbox and collects no data. It only goes online to look for updates, and you can turn that off. Disconnecting uses a macOS function that Apple does not document, so a future version of macOS could break it.</p>
+                </div>
+                <div>
+                    <h3>How is it different from LightsOut?</h3>
+                    <p>LightsOut Plus is based on <a href="https://github.com/AlonX2/LightsOut">LightsOut by AlonX2</a>, which is not maintained anymore. It adds the emergency shortcut, protection from black screens, better handling of sleep and docks, mirroring and the command line. <a href="https://github.com/SwarzKalman/LightsOut#whats-new-compared-to-lightsout">Everything that changed</a></p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="install" id="install">
+        <div class="wrap">
+            <h2>Install it</h2>
+            <ol>
+                <li>Download LightsOut Plus and drag it to the Applications folder.</li>
+                <li>Open it. A lamp appears in the menu bar.</li>
+                <li>Click the lamp, then click the display you want to turn off.</li>
+            </ol>
+            <a class="button" href="https://github.com/SwarzKalman/LightsOut/releases/latest/download/LightsOutPlus.dmg">Download for macOS</a>
+        </div>
+    </section>
+</main>
+
+<footer>
+    <div class="wrap">
+        <p>LightsOut Plus is free and open source under the <a href="https://github.com/SwarzKalman/LightsOut/blob/main/LICENSE">MIT license</a>. Based on LightsOut, Copyright © 2024 AlonX2.</p>
+        <p><a href="#questions">Questions</a> · <a href="https://github.com/SwarzKalman/LightsOut">Source code</a> · <a href="https://github.com/SwarzKalman/LightsOut/releases">All versions</a></p>
+    </div>
+</footer>
+<script src="desk.js"></script>
+</body>
+</html>
