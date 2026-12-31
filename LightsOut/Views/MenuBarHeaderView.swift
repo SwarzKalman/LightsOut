@@ -53,7 +53,7 @@ struct MenuBarHeader: View {
     var body: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("LightsOut!")
+                Text("LightsOut Plus")
                     .font(.system(size: 24, weight: .bold, design: .rounded))
                     .foregroundColor(.purple)
                 Text(randomText)

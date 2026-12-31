@@ -16,7 +16,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "F9C24CAE2CF67884004094EC"
-               BuildableName = "LightsOut.app"
+               BuildableName = "LightsOut Plus.app"
                BlueprintName = "LightsOut"
                ReferencedContainer = "container:LightsOut.xcodeproj">
             </BuildableReference>
@@ -58,7 +58,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "F9C24CAE2CF67884004094EC"
-            BuildableName = "LightsOut.app"
+            BuildableName = "LightsOut Plus.app"
             BlueprintName = "LightsOut"
             ReferencedContainer = "container:LightsOut.xcodeproj">
          </BuildableReference>
@@ -75,7 +75,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "F9C24CAE2CF67884004094EC"
-            BuildableName = "LightsOut.app"
+            BuildableName = "LightsOut Plus.app"
             BlueprintName = "LightsOut"
             ReferencedContainer = "container:LightsOut.xcodeproj">
          </BuildableReference>
