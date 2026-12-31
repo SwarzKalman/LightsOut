@@ -4,14 +4,13 @@
 <h1>LightsOut Plus</h1>
 <h3>Turn off your MacBook screen or any monitor</h3>
 <p><b>Forever free</b> menubar utility to disable any monitor with a simple button press - No more cable fidgeting or using bloated apps!</p>
-<a href="https://github.com/SwarzKalman/LightsOut/releases/latest/download/LightsOutPlus.dmg"><img src="https://user-images.githubusercontent.com/37590873/219133640-8b7a0179-20a7-4e02-8887-fbbd2eaad64b.png" width="180" alt="Download for macOS"/></a><br/>
-<b>The <a href="https://github.com/SwarzKalman/LightsOut/releases/">latest app version</a> requires macOS 13.5 or later.</b><br/>
+<b>The first release is coming soon.</b> Until then you can build the app with Xcode, see <a href="#development">Development</a>. It requires macOS 13.5 or later.<br/>
 LightsOut Plus lives in the menu bar: click its icon there, or open the app again to show the panel.
 </div>
 <hr>
 <div align="center">
   <h4>Well they do say a picture is worth a thousand words, and in this case leaves little room for more storytelling:</h4>
-  <img src="https://github.com/user-attachments/assets/29cd8438-68cd-449e-bbaa-12b2e6458c51" alt="Very cool screenshot" align="center"/>
+  <img src="docs/images/panel.png" width="380" alt="The panel of LightsOut Plus: the built-in display is disabled, the external one is on" align="center"/>
 </div>
 
 <hr>
@@ -87,6 +86,8 @@ A display can be `builtin`, `external`, an ID, a name or a part of the name. The
 In the **Shortcuts** app, add the *Run Shell Script* action with a command like `/usr/local/bin/lightsout toggle builtin`. You can then run it from the menu bar, or with a keyboard shortcut of your own.
 
 ## Development
+
+Open `LightsOut.xcodeproj` in Xcode, select your own team under *Signing & Capabilities*, and run the `LightsOut` scheme.
 
 Run the tests with <kbd>⌘U</kbd> in Xcode, or with `xcodebuild test -project LightsOut.xcodeproj -scheme LightsOut -destination 'platform=macOS'`. They use a simulated Mac, so your own displays are not touched.
 
