@@ -42,13 +42,13 @@ class DisplayTestCase: XCTestCase {
     func startMac(externals: Int = 1) {
         defaults = MemoryDefaults()
         mac = SimulatedMac(externals: externals)
+        time = SimulatedTime()
+        mac.scheduler = time
         startApp()
     }
     
     /// Starting it again is like a restart after a crash, only what was saved is kept.
     func startApp() {
-        time = SimulatedTime()
-        mac.scheduler = time
         app = DisplaysViewModel(system: mac, scheduler: time, defaults: defaults)
         time.pass(1)
     }

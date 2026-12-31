@@ -21,6 +21,7 @@ final class RandomUseTests: DisplayTestCase {
     private enum Step: CaseIterable {
         case blackOut, disconnect, turnOn, mirror, stopMirroring, turnOnAll
         case unplug, plug, screenSleep, macSleep, resetColors, endMirroring, turnOffElsewhere
+        case restartApp
     }
     
     /// Waits after every step, like a person would.
@@ -34,6 +35,7 @@ final class RandomUseTests: DisplayTestCase {
         for seed in 1...400 {
             var numbers = Numbers(state: UInt64(seed))
             startMac(externals: seed % 2 + 1)
+            app.rememberTurnedOff = seed % 4 < 2
             var history: [String] = []
             
             for _ in 1...25 {
@@ -88,6 +90,12 @@ final class RandomUseTests: DisplayTestCase {
             sleepMac(for: seconds, isTooFast: Bool.random(using: &numbers))
         case .resetColors: mac.resetColors()
         case .endMirroring: if let display { mac.endMirroring(display.id) }
+        case .restartApp:
+            // Nothing can get back signals that were lost right after waking up, if the app quits before it does.
+            time.pass(30)
+            app = nil
+            mac.appQuits()
+            startApp()
         case .turnOffElsewhere:
             // The other app keeps one display on too.
             if mac.monitors.keys.filter({ mac.showsPicture($0) }).count > 1 { mac.turnOffElsewhere(monitor) }

@@ -35,6 +35,8 @@ class DisplayInfo: ObservableObject, Identifiable, Hashable {
     let id: CGDirectDisplayID
     /// Stored, because the system may not be able to tell once the display is disconnected.
     let isBuiltIn: Bool
+    /// Nil if the display was already off when the app found it.
+    var uuid: String?
     @Published var name: String
     @Published var isPrimary: Bool
     @Published var state: DisplayState {
@@ -44,8 +46,9 @@ class DisplayInfo: ObservableObject, Identifiable, Hashable {
         }
     }
 
-    init(id: CGDirectDisplayID, name: String, state: DisplayState, isPrimary: Bool, isBuiltIn: Bool) {
+    init(id: CGDirectDisplayID, name: String, state: DisplayState, isPrimary: Bool, isBuiltIn: Bool, uuid: String? = nil) {
         self.id = id
+        self.uuid = uuid
         self.isBuiltIn = isBuiltIn
         self.name = name
         self.state = state

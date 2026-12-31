@@ -8,7 +8,10 @@ import Foundation
 
 /// What macOS says about a display right now.
 struct SystemDisplay: Equatable {
+    /// May change when the Mac restarts.
     let id: CGDirectDisplayID
+    /// Always the same for a monitor.
+    let uuid: String?
     /// Nil if the display has no screen of its own, for example because it shows another one.
     let name: String?
     let isBuiltIn: Bool
