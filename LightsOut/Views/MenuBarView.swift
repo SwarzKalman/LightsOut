@@ -140,7 +140,7 @@ struct FooterText: View {
                 .foregroundColor(Color.gray)
 
             Button(action: {
-                if let url = URL(string: "https://alonx2.github.io/LightsOut/docs/disable-methods.html") {
+                if let url = URL(string: "https://swarzkalman.github.io/LightsOut/disable-methods.html") {
                     openURL(url)
                 }
             }) {
