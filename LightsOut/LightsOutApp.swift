@@ -4,6 +4,16 @@ import Carbon.HIToolbox
 import Sparkle
 
 @main
+enum Launcher {
+    static func main() {
+        let arguments = Array(CommandLine.arguments.dropFirst())
+        if arguments.first == CommandLineTool.argument {
+            exit(CommandLineTool.run(Array(arguments.dropFirst())))
+        }
+        LightsOutApp.main()
+    }
+}
+
 struct LightsOutApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
 
@@ -22,6 +32,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var updateController: SPUStandardUpdaterController!
     var contextMenuManager: ContextMenuManager!
     var turnOnAllHotKey: GlobalHotKey?
+    private var commandServer: CommandServer?
     private var panelScreenID: CGDirectDisplayID?
     
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -68,6 +79,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if turnOnAllHotKey == nil {
             print("Failed to register the shortcut for turning on all displays.")
         }
+        
+        commandServer = CommandServer { [weak self] arguments in
+            do throws(UsageError) {
+                let command = try DisplayCommand(arguments: arguments)
+                return self?.displaysViewModel.run(command) ?? CommandResult(errors: ["LightsOut Plus is quitting."])
+            } catch {
+                return CommandResult(errors: [error.message])
+            }
+        }
+        if commandServer == nil { displaysLog.error("Cannot receive commands from the command line") }
     }
 
     /// Opening the app while it is running shows the panel, otherwise it would look like nothing happened.

@@ -233,7 +233,9 @@ class SimulatedMac: DisplaySystem {
     
     /// macOS turns every display on again when the app that turned them off quits.
     func appQuits() {
-        for id in monitors.keys {
+        for (id, monitor) in monitors {
+            // Turning a display on connects to it again.
+            if !monitor.isEnabled { monitors[id]?.hasSignal = true }
             monitors[id]?.isEnabled = true
             monitors[id]?.isDark = false
             monitors[id]?.mirrorSource = nil

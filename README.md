@@ -29,13 +29,16 @@ LightsOut Plus is a modified version of [LightsOut](https://github.com/AlonX2/Li
 - **Built-in display comes back:** it turns on by itself when you unplug the last external monitor.
 - **Built-in display after sleep:** a disconnected built-in display turns on after sleep and stays on until you turn it off, otherwise an external monitor may stay black. A blacked out one stays dark. If a dock connects its monitor again after sleep, it is on for about half a minute before it goes dark again.
 - **No changes right after waking up:** displays are only turned off about 15 seconds later, until then they are shown as pending. Changing them earlier can take the signal of a monitor behind a dock.
-- **Disconnected displays are remembered:** you can turn them back on even after a crash or force quit.
+- **Disconnected displays are not lost:** you can turn them back on even after a crash or force quit.
+- **Displays turned off by another app** are listed too, so you can turn them on. (Apple silicon only)
 
 **More convenient**
 - **Built-in off on reconnect:** if unplugging turned the built-in display on, it goes off again when a monitor is connected. Optional, on by default.
 - **Mirror to a display:** the icon next to an external display shows the picture of the built-in display on it. It ends when you quit the app.
 - **Always black out:** darken displays instead of disconnecting them, without holding Shift. Optional, off by default. (Blacking out was called mirror-based disable in the original.)
-- **Automatic refresh:** the list follows when you plug or unplug a monitor.
+- **Remember displays that are off:** displays that are off when you quit the app or restart the Mac are turned off again about 15 seconds after the app starts. At least one display always stays on. Optional, off by default. Use it with *Launch at Login* to keep them off after a restart.
+- **Command line:** turn displays on and off from the Terminal, scripts or the Shortcuts app, see [below](#command-line).
+- **Automatic refresh:** the list follows when you plug or unplug a monitor. A monitor that is unplugged while it is off disappears from the list, if it has been off for at least a minute. (The latter on Apple silicon only)
 - **Launch at Login** can be changed any time in the right-click menu.
 
 **Fixes**
@@ -56,6 +59,32 @@ Many of these are based on ideas from the community of the original project:
 | Emergency shortcut | [#11](https://github.com/AlonX2/LightsOut/issues/11) |
 | Always black out | [#15](https://github.com/AlonX2/LightsOut/issues/15) |
 | Update window fix | [#9](https://github.com/AlonX2/LightsOut/issues/9) |
+| Displays turned off by another app | the forks of [@vojta-horanek](https://github.com/vojta-horanek/LightsOut) and [@time-hxh](https://github.com/time-hxh/LightsOut) |
+| Unplugged displays disappear | the fork of [@findingpatterns](https://github.com/findingpatterns/LightsOut) |
+| Remember displays that are off, command line | the fork of [@thuanpham582002](https://github.com/thuanpham582002/LightsOut) |
+
+## Command line
+
+The app contains the `lightsout` command. To use it from anywhere, link it once:
+
+```sh
+sudo mkdir -p /usr/local/bin
+sudo ln -sf "/Applications/LightsOut Plus.app/Contents/Resources/lightsout" /usr/local/bin/lightsout
+```
+
+| Command | What it does |
+|---|---|
+| `lightsout list` | Shows the displays and their state, with `--json` for scripts |
+| `lightsout off builtin` | Turns off the display of the MacBook |
+| `lightsout off benq --black-out` | Darkens a display instead of disconnecting it |
+| `lightsout off external` | Turns off every external display |
+| `lightsout on all` | Turns on every display |
+| `lightsout toggle 2` | Turns the display with the ID 2 off or on |
+| `lightsout reset` | Same as ⌃⌥⌘L: turns on every display, or restarts the external ones if all of them are on already |
+
+A display can be `builtin`, `external`, an ID, a name or a part of the name. The exit code is 0 if it worked, 1 if it did not, and 2 if the command is wrong. The displays only stay off while LightsOut Plus is running, so the command starts it if necessary. Nothing can be changed while the screens are asleep.
+
+In the **Shortcuts** app, add the *Run Shell Script* action with a command like `/usr/local/bin/lightsout toggle builtin`. You can then run it from the menu bar, or with a keyboard shortcut of your own.
 
 ## Development
 

@@ -1,0 +1,14 @@
+#!/bin/sh
+# Controls LightsOut Plus from the command line, see "lightsout help".
+# To use it from anywhere, link it into a folder in the PATH.
+
+self=$0
+while [ -L "$self" ]; do
+    link=$(readlink "$self")
+    case $link in
+        /*) self=$link ;;
+        *) self=$(dirname "$self")/$link ;;
+    esac
+done
+contents=$(cd "$(dirname "$self")/.." && pwd -P) || exit 1
+exec "$contents/MacOS/LightsOut Plus" --command-line "$@"

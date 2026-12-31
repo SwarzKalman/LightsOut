@@ -104,6 +104,8 @@ class DisplaysViewModel: ObservableObject {
     private var unpluggedDisplays: Set<CGDirectDisplayID> = []
     /// Displays that are off, but not because of this app, and when they were first seen.
     private var unknownDisplays: [CGDirectDisplayID: Date] = [:]
+    /// The ones that were added to the list. What happens to them during sleep is up to the app that turned them off.
+    private var displaysTurnedOffElsewhere: Set<CGDirectDisplayID> = []
     /// Where the displays are while all of them are on.
     private var arrangement: [CGDirectDisplayID: CGPoint] = [:]
     private var lastChange: Date
@@ -195,6 +197,12 @@ extension DisplaysViewModel {
         refresh()
     }
     
+    /// Refreshes the list for a command, which may arrive while the screens are asleep. Returns whether they are awake.
+    func refreshIfAwake() -> Bool {
+        refresh()
+        return !screensAreAsleep
+    }
+    
     /// A single change is reported once per display, so wait for the reports to settle before refreshing.
     private func scheduleRefresh() {
         pendingRefresh = scheduler.after(0.5) { [weak self] in self?.refresh() }
@@ -207,6 +215,7 @@ extension DisplaysViewModel {
         let online = system.onlineDisplays()
         let onlineIDs = Set(online.map(\.id))
         unpluggedDisplays.subtract(onlineIDs)
+        displaysTurnedOffElsewhere.subtract(onlineIDs)
         for id in blackOuts.keys where !onlineIDs.contains(id) {
             blackOuts[id] = nil
             system.restorePicture(of: id)
@@ -320,6 +329,8 @@ extension DisplaysViewModel {
         case .disconnect: try disconnect(display)
         }
     }
+    
+    func isWaitingToTurnOff(_ display: DisplayInfo) -> Bool { delayedTurnOffs[display.id] != nil }
     
     private func turnOffDelayedDisplays() {
         let delayed = delayedTurnOffs
@@ -573,15 +584,16 @@ extension DisplaysViewModel {
     private func addUnknownDisplays(_ offline: [OfflineDisplay]) {
         let now = scheduler.now
         let known = Set(displays.map(\.id))
-        unknownDisplays = Dictionary(uniqueKeysWithValues: offline.filter { !known.contains($0.id) }.map {
+        unknownDisplays = Dictionary(offline.filter { !known.contains($0.id) }.map {
             ($0.id, unknownDisplays[$0.id] ?? now)
-        })
+        }, uniquingKeysWith: { first, _ in first })
         
         let found = offline.filter { unknownDisplays[$0.id].map { now.timeIntervalSince($0) >= 3 } ?? false }
         guard !found.isEmpty else { return }
         for display in found {
             displaysLog.notice("Found display \(display.id, privacy: .public), which is off")
             unknownDisplays[display.id] = nil
+            displaysTurnedOffElsewhere.insert(display.id)
             unpluggedDisplays.remove(display.id)
         }
         displays = sorted(displays + found.map {
@@ -862,7 +874,7 @@ extension DisplaysViewModel {
     private func systemWillSleep() {
         pendingBuiltInTurnOff = nil
         guard !screensAreAsleep else { return }
-        builtInTurnedOnForSleep = turnOnBuiltInDisplay(reason: "the Mac is going to sleep") ?? builtInTurnedOnForSleep
+        turnOnBuiltInDisplayForSleep(reason: "the Mac is going to sleep")
     }
     
     private func systemWokeUp() {
@@ -904,7 +916,7 @@ extension DisplaysViewModel {
     private func displaysHaveSettled() {
         turnOnRestartingDisplays()
         checkBuiltInTurnedOnForSleep()
-        builtInTurnedOnForSleep = turnOnBuiltInDisplay(reason: "the displays have settled after waking up") ?? builtInTurnedOnForSleep
+        turnOnBuiltInDisplayForSleep(reason: "the displays have settled after waking up")
         displaysLog.notice("Displays have settled, changed after waking up: \(self.hasChangedWhileSettling, privacy: .public)")
         
         guard hasChangedWhileSettling else { return finishSettling() }
@@ -913,6 +925,11 @@ extension DisplaysViewModel {
             self?.restartExternalDisplays()
             self?.pendingWakeStep = self?.scheduler.after(5) { [weak self] in self?.finishSettling() }
         }
+    }
+    
+    private func turnOnBuiltInDisplayForSleep(reason: String) {
+        guard let builtIn = builtInDisplay, !displaysTurnedOffElsewhere.contains(builtIn.id) else { return }
+        builtInTurnedOnForSleep = turnOnBuiltInDisplay(reason: reason) ?? builtInTurnedOnForSleep
     }
     
     /// Turning it on may report success without any effect. With a closed lid trying it again does nothing either.

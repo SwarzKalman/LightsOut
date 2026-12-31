@@ -178,8 +178,8 @@ final class OfflineTests: DisplayTestCase {
         try disconnect(external)
         mac.monitorsInStandby = [externalID]
         time.pass(600)
-        XCTAssertEqual(external.state, .disconnected)
-        try app.turnOnDisplay(display: external)
+        XCTAssertEqual(external?.state, .disconnected)
+        try app.turnOnDisplay(display: XCTUnwrap(external))
         time.pass(1)
         assertPictureOnly(on: builtInID, externalID)
     }
@@ -229,10 +229,11 @@ final class OfflineTests: DisplayTestCase {
         time.pass(3600)
         mac.monitorsInStandby = [externalID]
         mac.wakeMac()
-        time.pass(10)
-        mac.monitorsInStandby = []
-        time.pass(60)
-        XCTAssertEqual(external.state, .disconnected)
+        for second in 1...70 {
+            time.pass(1)
+            if second == 12 { mac.monitorsInStandby = [] }
+            XCTAssertEqual(external?.state, .disconnected, "\(second)s after waking up")
+        }
         assertHonest()
     }
     
@@ -262,6 +263,15 @@ final class OfflineTests: DisplayTestCase {
         mac.unplug(externalID)
         time.pass(10)
         assertPictureOnly(on: builtInID)
+    }
+    
+    func testBuiltInTurnedOffByAnotherAppStaysOffDuringSleep() {
+        mac.turnOffElsewhere(builtInID)
+        time.pass(10)
+        sleepMac(for: 3600)
+        time.pass(60)
+        XCTAssertEqual(builtIn.state, .disconnected)
+        assertPictureOnly(on: externalID)
     }
     
     func testDisplayThatIsJustBeingConnectedIsNotListedAsOff() {
